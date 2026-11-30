@@ -866,11 +866,14 @@ async function photo(id) {
 
 async function api(b, again) {   // 웹 호스팅 화면 → 서버: 로그인 증표와 함께 보냄 (만료면 다시 로그인 후 한 번 더)
   if (!TOK || TOK.exp < Date.now() + 60e3) { if (!await signIn()) return { error: "로그인 화면을 열지 못했습니다 — 인터넷 연결을 확인해 주세요" }; }
-  try {
-    const j = await (await fetch(API, { method: "POST", body: JSON.stringify(Object.assign({}, b, { token: TOK.t })) })).json();
-    if (j.relogin && !again) { TOK = null; store("solvex_tok"); return api(b, true); }
-    return j;
-  } catch (e) { return { error: "연결 실패 — 인터넷 연결을 확인해 주세요" }; }
+  let t;
+  try { t = await (await fetch(API, { method: "POST", body: JSON.stringify(Object.assign({}, b, { token: TOK.t })) })).text(); }
+  catch (e) { return { error: "서버에 연결하지 못했습니다 — 인터넷 연결 또는 서버 배포(액세스: 모든 사용자)를 확인해 주세요" }; }
+  let j;
+  try { j = JSON.parse(t); }
+  catch (e) { return { error: "서버 응답 오류 — " + ((t.match(/<title>([^<]*)/) || [])[1] || t.replace(/<[^>]+>/g, " ").trim().slice(0, 80)) }; }   // 구글 오류 페이지면 그 제목
+  if (j.relogin && !again) { TOK = null; store("solvex_tok"); return api(b, true); }
+  return j;
 }
 const server = b => API ? api(b) : new Promise(ok => {
   const t = setTimeout(() => ok({ error: "서버 응답이 없습니다 — 화면을 닫았다가 다시 열어 주세요" }), 25000);
