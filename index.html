@@ -66,8 +66,7 @@ nav button{flex:1;background:none;border:0;color:var(--sub);padding:9px 0 8px;fo
 nav button svg{width:22px;height:22px}nav button.on{color:#fff}nav button.on svg{color:var(--blue)}
 .btn{display:block;width:100%;padding:13px;border-radius:10px;border:1px solid var(--line);background:#21252B;color:var(--text);font:600 15px inherit}
 .btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}.btn.send{background:var(--green);border-color:var(--green);color:#fff}
-.hd .btn{width:auto;padding:7px 14px}.item{background:#0F1114;border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px}
-.item .two{gap:8px}.item input{padding:9px}.pre{white-space:pre-wrap;background:#0F1114;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:13.5px;line-height:1.65}
+.pre{white-space:pre-wrap;background:#0F1114;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:13.5px;line-height:1.65}
 button{transition:transform .08s,opacity .08s}button:active{transform:scale(.96);opacity:.8}button:disabled{opacity:.6}
 .spin{display:inline-block;width:13px;height:13px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;
   animation:sp .7s linear infinite;vertical-align:-2px;margin-right:6px}@keyframes sp{to{transform:rotate(360deg)}}
@@ -112,7 +111,7 @@ const store = (k, v) => { try { v === undefined ? localStorage.removeItem(k) : l
 const stored = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 let TOK = stored("solvex_tok");
 let WHO = API ? (TOK && TOK.email) || "" : /*WHO*/"";
-const keep = j => WHO && store("solvex_" + WHO, Object.assign({}, j, { adm: undefined }));   // 관리(견적·외주) 자료는 폰에 남기지 않음
+const keep = j => WHO && store("solvex_" + WHO, Object.assign({}, j, { adm: undefined }));   // 관리(매출·견적·외주) 자료는 폰에 남기지 않음
 function jwt(t) {   // 증표 안의 메일·만료 시간 읽기
   const p = JSON.parse(decodeURIComponent(escape(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")))));
   return { t, exp: p.exp * 1000, email: String(p.email || "").toLowerCase() };
@@ -688,8 +687,8 @@ const VIEW = {
   },
   adm() {
     if (!D.adm) return '<div class="card muted">관리 자료를 받는 중… (위의 새로 받기를 누르세요)</div>';
-    const [k, a] = sub ? [sub.split(":")[0], sub.slice(sub.indexOf(":") + 1)] : ["home"];
-    return ADM[k] && (k !== "estnew" || EF) && (k !== "ponew" || PF) && (k !== "close" || CF) ? ADM[k](a) : ADM.home();
+    const k = sub ? sub.split(":")[0] : "home";
+    return ADM[k] && (k !== "mail" || MF) ? ADM[k](sub && sub.slice(sub.indexOf(":") + 1)) : ADM.home();
   },
   req() {
     if (sub) return FORM[sub]();
@@ -712,174 +711,106 @@ const VIEW = {
           ${list.map(reqRow).join("") || '<div class="muted">이 기간 신청 없음</div>'}</div>`; })()}`;
   }
 };
-// ── 관리 (앱 관리자만): 견적 · 외주. 폰에서 한 작업은 관리자 PC가 켜지면 장부에 들어감 (PDF·견적서 메일은 PC에서) ──
-let AT = "est", AY = "", AS = "전체", AO = "진행 중";
-window.EF = window.PF = window.CF = null;   // 입력 중인 견적·발주서·메일 (화면의 입력 칸이 바로 고침)
-const JOBN = { est_new: "새 견적", est_step: "견적 단계 변경", po_new: "발주서 작성", mail: "마감 요청 메일" };
+// ── 관리 (앱 관리자만): 매출·견적·외주는 보기만, 메일은 첨부 없는 입금 요청·마감 요청만 (견적서·발주서는 PDF라 PC에서) ──
+let AT = "sales", AY = "", AS = "", AO = "";
+window.MF = null;   // 쓰는 중인 메일 (화면의 입력 칸이 바로 고침)
 const ESC = { 제출: "var(--blue)", 발주: "var(--yellow)", "마감 완료": "var(--green)", 취소: "var(--sub)" };
-const OSC = t => t.startsWith("④") ? "var(--green)" : t.startsWith("③") ? "var(--yellow)" : "var(--blue)";
+const BSC = o => o.late ? "var(--red)" : /^[③④]/.test(o.state) && /완료/.test(o.state) ? "var(--green)" : /^②|^③/.test(o.state) ? "var(--yellow)" : "var(--blue)";
+const BST = o => o.late ? `${o.state.slice(0, 2)}${o.late}일 지연` : o.state;
 const q = v => String(v ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-function admSet(o) { AT = o.AT || AT; AY = o.AY ?? AY; AS = o.AS || AS; AO = o.AO || AO; render(); }
-const jobText = j => { const v = j.data || {};
-  return j.kind === "est_new" ? `${v.partner} · ${v.title || "지난 견적 품명"}` : j.kind === "est_step" ? `${v.no} → ${v.status}`
-    : j.kind === "po_new" ? `${v.partner} · ${won(v.price * (v.qty || 1))}원` : `${v.partner} · ${v.subject}`; };
-const pendStep = no => ((D.adm.jobs || []).find(j => j.status === "대기" && j.kind === "est_step" && j.data.no === no) || {}).data;
-const yearChips = (list, key) => { const ys = [...new Set([today().slice(0, 4), ...list.map(x => x[key].slice(0, 4))])].sort().reverse();
-  return `<div class="chips">${[...ys, "전체"].map(y => `<button class="${(AY || today().slice(0, 4)) === y ? "on" : ""}" onclick="admSet({AY:'${y}'})">${y === "전체" ? "전체" : y + "년"}</button>`).join("")}</div>`; };
-const inYear = (list, key) => list.filter(x => (AY || today().slice(0, 4)) === "전체" || x[key].startsWith(AY || today().slice(0, 4)));
+function admSet(o) { if (o.AT && o.AT !== AT) { AS = ""; AO = ""; } AT = o.AT || AT; AY = o.AY ?? AY; AS = o.AS ?? AS; AO = o.AO ?? AO; render(); }
+const yNow = () => AY || today().slice(0, 4);
+const yearChips = list => { const ys = [...new Set([today().slice(0, 4), ...list.map(x => x.date.slice(0, 4))])].sort().reverse();
+  return `<div class="chips">${[...ys, "전체"].map(y => `<button class="${yNow() === y ? "on" : ""}" onclick="admSet({AY:'${y}'})">${y === "전체" ? "전체" : y + "년"}</button>`).join("")}</div>`; };
+const inYear = list => list.filter(x => yNow() === "전체" || x.date.startsWith(yNow()));
+const kvs = rows => rows.filter(x => x[1]).map(([k, v]) => `<div class="kv"><span>${k}</span><span>${q(v)}</span></div>`).join("");
+const back = t => `<button class="back" onclick="go('adm')"><i>‹</i>${t}</button>`;
+function book(list, F, cur, key, mailBtn) {   // 매출·외주 목록: 연도 · 진행 상태 · 합계
+  const all = inYear(list), n = f => all.filter(F[f]), rows = n(cur), sum = l => l.reduce((t, o) => t + o.supply + o.vat, 0);
+  const open = rows.filter(o => !/완료/.test(o.state));
+  return `<div class="card"><div class="hd"><h3>${AT === "sales" ? "매출" : "외주"} ${rows.length}건</h3></div>${mailBtn}${yearChips(list)}
+    <div class="chips">${Object.keys(F).map(f => `<button class="${cur === f ? "on" : ""}" onclick="admSet({${key}:'${f}'})">${f} ${n(f).length}</button>`).join("")}</div>
+    ${stat([["합계 (VAT 포함)", won(sum(rows)) + "원"], [AT === "sales" ? "미수금" : "지급 전", won(sum(open)) + "원"], ["지연", rows.filter(o => o.late).length + "건", rows.some(o => o.late) ? "var(--red)" : ""]])}
+    ${rows.map(o => `<div class="row nt" onclick="go('adm','${AT}:${o.id}')"><div class="l"><div>${o.partner ? q(o.partner) + " · " : ""}${q(o.item)}</div>
+        <div class="s">${o.date}${o.due ? ` · ${AT === "sales" ? "입금" : "지급"} 예정 ${o.due}` : ""}</div></div>
+      <div style="text-align:right"><b class="num">${won(o.supply)}</b><div style="margin-top:3px">${pill(BST(o), BSC(o))}</div></div><span class="chev">›</span></div>`).join("")
+      || '<div class="muted">건이 없습니다</div>'}</div>`;
+}
 const ADM = {
   home() {
-    const A = D.adm, old = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
-    const jobs = (A.jobs || []).filter(j => j.kind !== "mail" && (j.status === "대기" || (j.status === "실패" && j.at >= old)));   // 메일은 이미 발송 (PC는 기록만)
-    return `<div class="chips">${[["est", "견적"], ["out", "외주"]].map(([k, t]) => `<button class="${AT === k ? "on" : ""}" onclick="admSet({AT:'${k}'})">${t}</button>`).join("")}</div>
-      ${jobs.length ? `<div class="card"><h3>장부 반영 대기 ${jobs.filter(j => j.status === "대기").length}건</h3>
-        <div class="muted" style="margin-bottom:4px">폰에서 한 작업은 관리자 PC가 켜지면 장부에 들어갑니다 (켜져 있으면 10분 안에)</div>
-        ${jobs.map(j => `<div class="row"><div class="l"><div>${JOBN[j.kind]}</div><div class="s">${q(jobText(j))} · ${j.at.slice(5)} ${j.by}</div>
-          ${j.status === "실패" ? `<div class="s" style="color:var(--red)">${q(j.result)}</div>` : ""}</div>${pill(j.status === "실패" ? "반영 못 함" : "반영 대기", j.status === "실패" ? "var(--red)" : "var(--yellow)")}</div>`).join("")}</div>` : ""}
-      ${AT === "est" ? ADM.estList() : ADM.outList()}`;
+    return `<div class="chips">${[["sales", "매출"], ["est", "견적"], ["out", "외주"]].map(([k, t]) => `<button class="${AT === k ? "on" : ""}" onclick="admSet({AT:'${k}'})">${t}</button>`).join("")}</div>
+      ${ADM[AT + "List"]()}`;
+  },
+  salesList() {
+    const F = { "진행 중": o => !/완료/.test(o.state), "⚠ 지연": o => o.late, "① 마감 제출": o => o.state.startsWith("①"), "② 계산서 발행": o => o.state.startsWith("②"),
+      "③ 입금완료": o => o.state.startsWith("③"), 전체: () => true };
+    return book(D.adm.sales, F, AS || "진행 중", "AS", Object.keys(D.adm.pay).length
+      ? `<div class="btns" style="margin:0 0 12px"><button class="btn send" onclick="mailForm('pay')">입금 요청 메일</button></div>` : "");
+  },
+  outList() {
+    const F = { "진행 중": o => !/완료/.test(o.state), "① 견적 수취": o => o.state.startsWith("①"), "② 발주": o => o.state.startsWith("②"),
+      "③ 계산서 수취": o => o.state.startsWith("③"), "④ 지급완료": o => o.state.startsWith("④"), 전체: () => true };
+    return book(D.adm.out, F, AO || "진행 중", "AO", `<div class="btns" style="margin:0 0 12px"><button class="btn send" onclick="mailForm('close')">마감 요청 메일</button></div>`);
   },
   estList() {
-    const all = inYear(D.adm.est, "date"), n = s => all.filter(e => s === "전체" || e.status === s);
-    const list = n(AS).sort((a, c) => c.date.localeCompare(a.date)), sum = l => l.reduce((t, e) => t + e.amount, 0);
-    const win = n("발주").length + n("마감 완료").length, lost = n("취소").length;
-    return `<div class="card"><div class="hd"><h3>견적 ${list.length}건</h3><button class="btn primary" onclick="estForm('')">새 견적</button></div>${yearChips(D.adm.est, "date")}
-      <div class="chips">${["전체", "제출", "발주", "마감 완료", "취소"].map(s => `<button class="${AS === s ? "on" : ""}" onclick="admSet({AS:'${s}'})">${s} ${n(s).length}</button>`).join("")}</div>
-      ${stat([["공급가 합계", won(sum(list)) + "원"], ["진행 중 (제출)", n("제출").length + "건"], ["수주율", win + lost ? Math.round(win * 100 / (win + lost)) + "%" : "-"]])}
-      ${list.map(e => { const p = pendStep(e.no);
-        return `<div class="row nt" onclick="go('adm','est:${q(e.no)}')"><div class="l"><div>${q(e.partner)} · ${q(e.title)}</div><div class="s">${e.date} · ${q(e.no)}</div></div>
-          <div style="text-align:right"><b class="num">${won(e.amount)}</b><div style="margin-top:3px">${p ? pill("→ " + p.status + " 대기", "var(--yellow)") : pill(e.status, ESC[e.status])}</div></div><span class="chev">›</span></div>`; }).join("") || '<div class="muted">견적이 없습니다</div>'}</div>`;
+    const all = inYear(D.adm.est), cur = AS || "전체", n = s => all.filter(e => s === "전체" || e.status === s);
+    const list = n(cur).sort((a, c) => c.date.localeCompare(a.date)), win = n("발주").length + n("마감 완료").length, lost = n("취소").length;
+    return `<div class="card"><div class="hd"><h3>견적 ${list.length}건</h3></div>${yearChips(D.adm.est)}
+      <div class="chips">${["전체", "제출", "발주", "마감 완료", "취소"].map(s => `<button class="${cur === s ? "on" : ""}" onclick="admSet({AS:'${s}'})">${s} ${n(s).length}</button>`).join("")}</div>
+      ${stat([["공급가 합계", won(list.reduce((t, e) => t + e.amount, 0)) + "원"], ["진행 중 (제출)", n("제출").length + "건"], ["수주율", win + lost ? Math.round(win * 100 / (win + lost)) + "%" : "-"]])}
+      ${list.map(e => `<div class="row nt" onclick="go('adm','est:${q(e.no)}')"><div class="l"><div>${q(e.partner)} · ${q(e.title)}</div><div class="s">${e.date} · ${q(e.no)}</div></div>
+        <div style="text-align:right"><b class="num">${won(e.amount)}</b><div style="margin-top:3px">${pill(e.status, ESC[e.status])}</div></div><span class="chev">›</span></div>`).join("")
+        || '<div class="muted">견적이 없습니다</div>'}
+      <div class="muted" style="margin-top:10px">견적서 작성·출력·메일은 관리자 PC에서 합니다</div></div>`;
   },
   est(no) {
     const e = D.adm.est.find(x => x.no === no);
-    if (!e) return `<button class="back" onclick="go('adm')"><i>‹</i>관리</button><div class="card muted">견적을 찾을 수 없습니다</div>`;
-    const p = pendStep(no), st = p ? p.status : e.status;
-    const btn = (s, t, cls = "") => `<button class="btn sm ${cls}" onclick="estStep('${q(no)}','${s}')">${t}</button>`;
-    return `<button class="back" onclick="go('adm')"><i>‹</i>견적</button>
-      <div class="card"><div class="hd"><h3>${q(e.no)}</h3>${pill(p ? "→ " + st + " 반영 대기" : st, p ? "var(--yellow)" : ESC[st])}</div>
-        ${[["업체", e.partner], ["받는 분", e.attn], ["품명", e.title], ["작성일", e.date], ["공급가", won(e.amount) + "원 (VAT 별도)"], ["단계 변경일", e.status_date], ["메모", e.memo]]
-          .filter(x => x[1]).map(([k, v]) => `<div class="kv"><span>${k}</span><span>${q(v)}</span></div>`).join("")}</div>
-      ${e.items.length ? `<div class="card"><h3>품목 ${e.items.length}줄</h3>${e.items.map(it => `<div class="row"><div class="l"><div>${q(it.desc)}</div><div class="s">${q(it.cat)} · ${won(it.qty)} ${q(it.unit)} × ${won(it.price)}${it.note ? " · " + q(it.note) : ""}</div></div>
-        <b class="num">${won(it.qty * it.price)}</b></div>`).join("")}</div>` : ""}
-      <div class="card"><h3>단계 변경</h3>
-        <div class="btns">${st === "제출" ? btn("발주", "발주 받음", "primary") : ""}${["제출", "발주"].includes(st) && !e.split ? btn("마감 완료", "마감 완료", "primary") : ""}${st !== "취소" ? btn("취소", "취소", "danger") : ""}</div>
-        ${st !== "제출" ? `<div class="btns">${btn("제출", "제출로 되돌리기")}</div>` : ""}
-        <div class="muted" style="margin-top:10px">마감 완료가 되면 매출 관리에 '① 마감 제출'로 들어갑니다${e.split ? " · 분할 청구 견적은 관리자 PC에서 회차별로 청구합니다" : ""}</div></div>
-      ${e.silbi ? "" : `<div class="btns"><button class="btn" onclick="estForm('${q(no)}')">이 견적 복사해서 새 견적</button></div>`}
-      <div class="muted" style="margin:0 4px">견적서 PDF 출력과 견적서 메일은 관리자 PC에서 합니다</div>`;
+    if (!e) return back("견적") + '<div class="card muted">견적을 찾을 수 없습니다</div>';
+    return `${back("견적")}<div class="card"><div class="hd"><h3>${q(e.no)}</h3>${pill(e.status, ESC[e.status])}</div>
+        ${kvs([["업체", e.partner], ["받는 분", e.attn], ["품명", e.title], ["작성일", e.date], ["공급가", won(e.amount) + "원 (VAT 별도)"], ["단계 변경일", e.status_date], ["메모", e.memo]])}</div>
+      ${e.items.length ? `<div class="card"><h3>품목 ${e.items.length}줄</h3>${e.items.map(it => `<div class="row"><div class="l"><div>${q(it.desc)}</div>
+        <div class="s">${q(it.cat)} · ${won(it.qty)} ${q(it.unit)} × ${won(it.price)}${it.note ? " · " + q(it.note) : ""}</div></div><b class="num">${won(it.qty * it.price)}</b></div>`).join("")}</div>` : ""}`;
   },
-  estnew() {
-    const tot = EF.items.reduce((t, it) => t + (+it.qty || 0) * (+it.price || 0), 0);
-    return `<button class="back" onclick="go('adm')"><i>‹</i>견적</button><div class="card"><h3>새 견적</h3>
-      ${field("업체", `<input id="ef_partner" list="ef_list" value="${q(EF.partner)}" onchange="estForm(null, this.value)" placeholder="업체를 고르면 지난 견적서 내용이 채워집니다">
-        <datalist id="ef_list">${D.adm.customers.map(x => `<option value="${q(x)}">`).join("")}</datalist>`)}
-      ${field("견적 작성일", `<input type="date" value="${EF.date}" oninput="EF.date=this.value">`)}
-      ${field("품명", `<input value="${q(EF.title)}" oninput="EF.title=this.value" placeholder="비우면 지난 견적서 품명 (그달로 바뀜)">`)}
-      <label>품목</label>${EF.items.map((it, i) => `<div class="item">
-        <input value="${q(it.desc)}" oninput="EF.items[${i}].desc=this.value" placeholder="내역 (예: ESST 제어 박수주)">
-        <div class="two" style="margin-top:8px"><input type="number" inputmode="decimal" value="${it.qty}" oninput="EF.items[${i}].qty=this.value;efTotal()" placeholder="수량 (${q(it.unit || "M/D")})">
-          <input type="number" inputmode="numeric" value="${it.price}" oninput="EF.items[${i}].price=this.value;efTotal()" placeholder="단가"></div>
-        <div style="display:flex;gap:8px;margin-top:8px"><input value="${q(it.note)}" oninput="EF.items[${i}].note=this.value" placeholder="비고 (예: 26년 12/1 ~ 12/10)">
-          <button class="btn sm danger" style="width:auto" onclick="EF.items.splice(${i},1);render()">삭제</button></div></div>`).join("")}
-      <div class="btns"><button class="btn sm" onclick="EF.items.push({cat:(EF.items[0]||{}).cat||'인건비',unit:(EF.items[0]||{}).unit||'',desc:'',qty:'',price:'',note:''});render()">+ 품목 줄 추가</button></div>
-      <div class="kv" style="margin-top:12px"><span>공급가 합계</span><b class="num" id="ef_tot">${won(tot)}원</b></div>
-      <div class="btns"><button class="btn" onclick="go('adm')">취소</button><button class="btn primary" onclick="sendEst()">견적 등록</button></div>
-      <div class="muted" style="margin-top:10px">견적 No는 관리자 PC가 반영할 때 정해집니다 · 단계는 '제출'로 들어갑니다</div></div>`;
+  sales(id) { return ADM.inv(D.adm.sales, id, "매출"); },
+  out(id) { return ADM.inv(D.adm.out, id, "외주"); },
+  inv(list, id, t) {
+    const o = list.find(x => String(x.id) === id);
+    if (!o) return back(t) + '<div class="card muted">건을 찾을 수 없습니다</div>';
+    const s = t === "매출";
+    return `${back(t)}<div class="card"><div class="hd"><h3>${q(o.partner)}</h3>${pill(BST(o), BSC(o))}</div>
+        ${kvs([[s ? "품목" : "업무 내용", o.item], ["작성일자", o.date], ["공급가", won(o.supply) + "원"], ["세액", won(o.vat) + "원"], ["합계", won(o.supply + o.vat) + "원"],
+          [s ? "입금 예정일" : "지급 예정일", o.due]])}</div>
+      ${s && D.adm.pay[o.id] ? `<div class="btns"><button class="btn send" onclick="mailForm('pay','${o.id}')">입금 요청 메일</button></div>` : ""}
+      ${!s ? `<div class="btns"><button class="btn send" onclick="mailForm('close','${q(o.partner)}')">이 업체에 마감 요청 메일</button></div>` : ""}`;
   },
-  outList() {
-    const all = inYear(D.adm.out, "date"), F = ["진행 중", "① 견적 수취", "② 발주", "③ 계산서 수취", "④ 지급완료", "전체"];
-    const n = f => all.filter(o => f === "전체" || (f === "진행 중" ? !o.state.startsWith("④") : o.state === f));
-    const list = n(AO), sum = l => l.reduce((t, o) => t + o.supply + o.vat, 0);
-    return `<div class="card"><div class="hd"><h3>외주 ${list.length}건</h3></div>
-      <div class="btns" style="margin:0 0 12px"><button class="btn primary" onclick="poForm('')">발주서 작성</button><button class="btn send" onclick="closeForm()">마감 요청 메일</button></div>
-      ${yearChips(D.adm.out, "date")}
-      <div class="chips">${F.map(f => `<button class="${AO === f ? "on" : ""}" onclick="admSet({AO:'${f}'})">${f} ${n(f).length}</button>`).join("")}</div>
-      ${stat([["합계 (VAT 포함)", won(sum(list)) + "원"], ["지급 전", won(sum(list.filter(o => !o.state.startsWith("④")))) + "원"], ["업체", new Set(list.map(o => o.partner)).size + "곳"]])}
-      ${list.map(o => `<div class="row nt" onclick="go('adm','out:${o.id}')"><div class="l"><div>${q(o.partner)} · ${q(o.item)}</div><div class="s">${o.date}${o.due ? " · 지급 예정 " + o.due : ""}</div></div>
-        <div style="text-align:right"><b class="num">${won(o.supply)}</b><div style="margin-top:3px">${pill(o.state, OSC(o.state))}</div></div><span class="chev">›</span></div>`).join("") || '<div class="muted">외주 건이 없습니다</div>'}</div>`;
-  },
-  out(id) {
-    const o = D.adm.out.find(x => String(x.id) === id);
-    if (!o) return `<button class="back" onclick="go('adm')"><i>‹</i>관리</button><div class="card muted">건을 찾을 수 없습니다</div>`;
-    const busy = (D.adm.jobs || []).some(j => j.status === "대기" && j.kind === "po_new" && String(j.data.inv) === id);
-    return `<button class="back" onclick="go('adm')"><i>‹</i>외주</button>
-      <div class="card"><div class="hd"><h3>${q(o.partner)}</h3>${pill(o.state, OSC(o.state))}</div>
-        ${[["업무 내용", o.item], ["작성일자", o.date], ["공급가", won(o.supply) + "원"], ["세액", won(o.vat) + "원"], ["합계", won(o.supply + o.vat) + "원"], ["지급 예정일", o.due], ["발주서", o.po]]
-          .filter(x => x[1]).map(([k, v]) => `<div class="kv"><span>${k}</span><span>${q(v)}</span></div>`).join("")}</div>
-      ${o.stage === "마감" && !o.po ? (busy ? '<div class="card muted">이 건의 발주서가 장부 반영을 기다리고 있습니다</div>'
-        : `<div class="btns"><button class="btn primary" onclick="poForm('${o.id}')">이 견적 건으로 발주서 작성</button></div>`) : ""}
-      <div class="muted" style="margin:0 4px">발주서 PDF 출력과 발주서 메일은 관리자 PC에서 합니다</div>`;
-  },
-  ponew() {
-    const t = D.adm.po[PF.partner] || {}, tot = (+PF.qty || 0) * (+PF.price || 0);
-    const inp = (k, ph, type = "text") => `<input type="${type}" value="${q(PF[k])}" oninput="PF.${k}=this.value;PF.touched['${k}']=1${k === "qty" || k === "price" ? ";pfTotal()" : ""}" placeholder="${q(ph)}">`;
-    return `<button class="back" onclick="go('adm')"><i>‹</i>외주</button><div class="card"><h3>발주서 작성${PF.inv ? " · 고른 견적 건" : ""}</h3>
-      ${field("업체", PF.inv ? `<input value="${q(PF.partner)}" disabled>` : `<input list="pf_list" value="${q(PF.partner)}" onchange="poForm(null, this.value)" placeholder="업체를 고르면 지난 발주서 내용이 채워집니다">
-        <datalist id="pf_list">${D.adm.vendors.map(x => `<option value="${q(x)}">`).join("")}</datalist>`)}
-      ${field("작성일자 (요구납기일)", inp("due", "", "date"))}
-      ${field("계약 내용", inp("content", t.content || "예: 업체_프로젝트_외주용역_2612_월별 정산"))}
-      <div class="two"><div>${field("수량", inp("qty", "1", "number"))}</div><div>${field("단가", inp("price", "원", "number"))}</div></div>
-      <div class="two"><div>${field("수행기간 시작", inp("period_from", "", "date"))}</div><div>${field("수행기간 끝", inp("period_to", "", "date"))}</div></div>
-      <div class="kv" style="margin-top:12px"><span>공급가 · VAT 포함</span><b class="num" id="pf_tot">${won(tot)} · ${won(tot + Math.floor(tot / 10))}원</b></div>
-      <div class="btns"><button class="btn" onclick="go('adm')">취소</button><button class="btn primary" onclick="sendPo()">발주 등록</button></div>
-      <div class="muted" style="margin-top:10px">담당자·연락처·계약 번호·지불 조건은 지난 발주서대로, PO NO는 관리자 PC가 반영할 때 정해집니다.
-        작성일자의 달이 바뀌면 계약 내용의 연월과 수행기간도 관리자 PC가 그 달로 맞춥니다 (직접 고친 칸은 그대로)</div></div>`;
-  },
-  close() {
-    const c = D.adm.close[CF.partner], m = c && c.months[CF.month], months = Object.keys((Object.values(D.adm.close)[0] || {}).months || {});
-    return `<button class="back" onclick="go('adm')"><i>‹</i>외주</button><div class="card"><h3>마감 요청 메일</h3>
-      ${field("업체", `<select onchange="closeForm(this.value)"><option value="">업체 고르기</option>${Object.keys(D.adm.close).map(k => `<option${k === CF.partner ? " selected" : ""}>${q(k)}</option>`).join("")}</select>`)}
-      <label>대상 월</label><div class="chips">${months.map(ym => `<button class="${CF.month === ym ? "on" : ""}" onclick="CF.month='${ym}';render()">${ymText(ym)}</button>`).join("")}</div>
-      ${c ? `${field("받는 사람", `<input type="email" value="${q(CF.to)}" oninput="CF.to=this.value" placeholder="업체 메일">`)}
-        ${field("참조 (여러 명은 쉼표로)", `<input value="${q(CF.cc)}" oninput="CF.cc=this.value">`)}
-        <label>보낼 내용 (문구는 관리자 PC의 마감 요청 메일 문구 그대로)</label><div class="pre"><b>${q(m.subject)}</b>\n\n${q(m.body)}</div>
-        <div class="btns"><button class="btn" onclick="go('adm')">취소</button><button class="btn send" onclick="sendClose()">메일 발송</button></div>
-        <div class="muted" style="margin-top:10px">지금 바로 발송됩니다 · 보낸 메일 기록과 열람 표시는 관리자 PC가 켜지면 남습니다</div>` : ""}</div>`;
+  mail() {   // 입금 요청 · 마감 요청 메일 (문구는 PC에 저장된 문구 그대로)
+    const pay = MF.type === "pay", A = D.adm;
+    const m = pay ? A.pay[MF.id] : MF.partner && (A.close[MF.partner] || { months: {} }).months[MF.month];
+    const months = Object.keys((Object.values(A.close)[0] || {}).months || {});
+    const pick = pay ? `<select onchange="mailForm('pay',this.value)"><option value="">매출 건 고르기</option>${A.sales.filter(o => A.pay[o.id]).sort((a, c) => c.late - a.late)
+        .map(o => `<option value="${o.id}"${String(o.id) === String(MF.id) ? " selected" : ""}>${q(o.partner)} · ${won(o.supply + o.vat)}원${o.late ? ` · ${o.late}일 지연` : ""}</option>`).join("")}</select>`
+      : `<select onchange="mailForm('close',this.value)"><option value="">업체 고르기</option>${Object.keys(A.close).map(k => `<option${k === MF.partner ? " selected" : ""}>${q(k)}</option>`).join("")}</select>`;
+    return `${back(pay ? "매출" : "외주")}<div class="card"><h3>${pay ? "입금 요청 메일" : "마감 요청 메일"}</h3>
+      ${field(pay ? "매출 건 (계산서 발행 · 입금 전)" : "업체", pick)}
+      ${pay ? "" : `<label>대상 월</label><div class="chips">${months.map(ym => `<button class="${MF.month === ym ? "on" : ""}" onclick="MF.month='${ym}';render()">${ymText(ym)}</button>`).join("")}</div>`}
+      ${m ? `${field("받는 사람", `<input type="email" value="${q(MF.to)}" oninput="MF.to=this.value" placeholder="업체 메일">`)}
+        ${field("참조 (여러 명은 쉼표로)", `<input value="${q(MF.cc)}" oninput="MF.cc=this.value">`)}
+        <label>보낼 내용 (관리자 PC에 저장된 문구 그대로)</label><div class="pre"><b>${q(m.subject)}</b>\n\n${q(m.body)}</div>
+        <div class="btns"><button class="btn" onclick="go('adm')">취소</button><button class="btn send" onclick="sendMail()">메일 발송</button></div>
+        <div class="muted" style="margin-top:10px">바로 발송됩니다${pay ? " · 계산서 PDF 첨부가 필요하면 관리자 PC에서 보내 주세요" : " · 열람 표시는 관리자 PC의 보낸 메일에서 확인"}</div>` : ""}</div>`;
   }
 };
-function estForm(no, partner) {   // 새 견적 (no = 복사할 견적 · partner = 고른 업체의 지난 견적서로 채움)
-  const src = no ? D.adm.est.find(x => x.no === no) : null, p = src ? src.partner : partner ?? "";
-  const t = src || D.adm.tmpl[p] || { title: "", items: [] }, keepDate = EF && partner != null ? EF.date : today();
-  EF = { partner: p, date: keepDate, title: src ? src.title : "", attn: t.attn || "",
-    items: (t.items.length ? t.items : [{ cat: "인건비", unit: "M/D", desc: "", qty: "", price: "", note: "" }]).map(it => Object.assign({}, it)) };
-  go("adm", "estnew");
+function mailForm(type, key = "") {   // type: pay(입금 요청 · key = 매출 건) · close(마감 요청 · key = 업체)
+  const A = D.adm, months = Object.keys((Object.values(A.close)[0] || {}).months || {});
+  const c = type === "pay" ? A.pay[key] : A.close[key];
+  MF = { type, id: type === "pay" ? key : "", partner: type === "close" ? key : "", month: MF && MF.month || months[0], to: c ? c.to : "", cc: c ? c.cc : "" };
+  go("adm", "mail");
 }
-function efTotal() { $("#ef_tot").textContent = won(EF.items.reduce((t, it) => t + (+it.qty || 0) * (+it.price || 0), 0)) + "원"; }
-async function sendEst() {
-  const items = EF.items.filter(it => it.desc || +it.price);
-  if (!EF.partner.trim()) return toast("업체를 넣어 주세요");
-  if (!items.length || items.some(it => !+it.qty || !+it.price)) return toast("품목의 수량과 단가를 넣어 주세요");
-  if (await call({ action: "job", kind: "est_new", data: Object.assign({}, EF, { partner: EF.partner.trim(), items }) })) { go("adm"); toast("등록했습니다 · 관리자 PC가 켜지면 견적 관리에 들어갑니다"); }
-}
-async function estStep(no, status) {
-  let memo = "";
-  if (status === "취소" && (memo = prompt("취소 사유 (메모)")) === null) return;
-  if (await call({ action: "job", kind: "est_step", data: { no, status, memo } })) { render(); toast(`${status}(으)로 바꿨습니다 · 관리자 PC가 켜지면 반영됩니다`); }
-}
-function poForm(inv, partner) {   // 발주서 (inv = 고른 견적 수취 건 · partner = 고른 업체의 지난 발주서로 채움)
-  const o = inv ? D.adm.out.find(x => String(x.id) === String(inv)) : null, p = o ? o.partner : partner ?? "", t = D.adm.po[p] || {};
-  PF = { partner: p, inv: o ? o.id : null, touched: {}, due: o ? o.date : t.due || "", content: o ? o.item : t.content || "", qty: t.qty || 1,
-    price: o ? o.supply : t.price || "", period_from: t.period_from || "", period_to: t.period_to || "" };
-  if (o) Object.assign(PF.touched, { content: 1, due: 1, price: 1 });
-  go("adm", "ponew");
-}
-function pfTotal() { const t = (+PF.qty || 0) * (+PF.price || 0); $("#pf_tot").textContent = `${won(t)} · ${won(t + Math.floor(t / 10))}원`; }
-async function sendPo() {
-  if (!PF.partner.trim()) return toast("업체를 넣어 주세요");
-  if (!+PF.price) return toast("단가를 넣어 주세요");
-  if (!PF.content.trim()) return toast("계약 내용을 넣어 주세요");
-  const data = { partner: PF.partner.trim(), inv: PF.inv, qty: +PF.qty || 1, price: +PF.price, due: PF.due };
-  ["content", "period_from", "period_to"].forEach(k => { if (PF.touched[k] || PF.inv) data[k] = PF[k]; });   // 안 고친 칸은 PC가 작성일자 달에 맞게
-  if (await call({ action: "job", kind: "po_new", data })) { go("adm"); toast("등록했습니다 · 관리자 PC가 켜지면 외주 관리에 들어갑니다"); }
-}
-function closeForm(partner = "") {
-  const c = D.adm.close[partner], months = Object.keys((Object.values(D.adm.close)[0] || {}).months || {});
-  CF = { partner, month: CF && CF.month || months[0], to: c ? c.to : "", cc: c ? c.cc : "" };
-  go("adm", "close");
-}
-async function sendClose() {
-  if (!/@/.test(CF.to)) return toast("받는 사람 메일을 넣어 주세요");
-  if (!confirm(`${CF.partner}에 ${ymText(CF.month)} 마감 요청 메일을 보낼까요?`)) return;
-  if (await call({ action: "close_mail", partner: CF.partner, month: CF.month, to: CF.to.trim(), cc: CF.cc.trim() })) { go("adm"); toast("메일을 보냈습니다"); }
+async function sendMail() {
+  if (!/@/.test(MF.to)) return toast("받는 사람 메일을 넣어 주세요");
+  const what = MF.type === "pay" ? "입금 요청" : `${ymText(MF.month)} 마감 요청`;
+  if (!confirm(`${what} 메일을 ${MF.to.trim()} 로 보낼까요?`)) return;
+  if (await call({ action: "mail", type: MF.type, id: MF.id, partner: MF.partner, month: MF.month, to: MF.to.trim(), cc: MF.cc.trim() })) { go("adm"); toast("메일을 보냈습니다"); }
 }
 
 const reqRow = r => `<div class="row" style="display:block">
@@ -1061,7 +992,7 @@ const server = b => API ? api(b) : new Promise(ok => {
 });
 let lastBtn = null;   // 마지막으로 누른 버튼 (아이폰은 누른 버튼에 포커스가 안 가서 직접 기억)
 document.addEventListener("click", e => { lastBtn = e.target.closest("button"); }, true);
-const BUSY = { job: "보내는 중…", close_mail: "메일 보내는 중…", status: "표시하는 중…", notice: "등록하는 중…", unnotice: "삭제하는 중…", request: "보내는 중…", cancel: "취소하는 중…", photo: "여는 중…", year: "불러오는 중…" };
+const BUSY = { mail: "메일 보내는 중…", status: "표시하는 중…", notice: "등록하는 중…", unnotice: "삭제하는 중…", request: "보내는 중…", cancel: "취소하는 중…", photo: "여는 중…", year: "불러오는 중…" };
 async function call(body, raw = false) {   // 서버 호출 → 새 자료로 화면 갱신 (raw: 결과만 돌려받기)
   const btn = lastBtn, bar = document.getElementById("busy"), old = btn ? btn.innerHTML : "";
   if (btn) {
@@ -1114,7 +1045,7 @@ function DEMO(b) {               // 예시 화면: 서버 대신 이 폰 안에�
   if (LIVE && await call({}) && !document.querySelector("main input, main textarea")) render();   // 새 자료를 받으면 바꿈 (입력 중인 화면은 그대로)
   else if (location.hash.length > 1) demo().then(() => go(location.hash.slice(1).split(",")[0], location.hash.split(",")[1] ?? null));
 })();
-Object.assign(window, { admSet, estForm, efTotal, sendEst, estStep, poForm, pfTotal, sendPo, closeForm, sendClose, delStatus, otPreview, weekView, cellInfo, setOffice, setField, openN, nYear, sendN, delN, goBack, site, report, pickTrip, setP, yStep, reload, go, demo, send, decide, cancelReq, photo, preview, lvDays });  // 버튼에서 부르는 것만 밖으로
+Object.assign(window, { admSet, mailForm, sendMail, delStatus, otPreview, weekView, cellInfo, setOffice, setField, openN, nYear, sendN, delN, goBack, site, report, pickTrip, setP, yStep, reload, go, demo, send, decide, cancelReq, photo, preview, lvDays });  // 버튼에서 부르는 것만 밖으로
 })();
 </script>
 <script>
