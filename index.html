@@ -103,7 +103,7 @@ document.getElementById("stage").textContent = "앱을 여는 중… (2)";
 (() => {
 // 서버 주소(API)가 들어 있으면 실제 자료 (구글 로그인 증표로 회사 계정 확인) · Apps Script 안에서 열려도 실제 자료 · 둘 다 아니면 예시 화면
 const API = "https://script.google.com/macros/s/AKfycbyZD4pcoAjK8wI8c9RJKfC01Car8HdKEcY3liXXp8iq6w33NY7hLn4AX3UUVrG3b3ni/exec", CLIENT = "932318548797-hbqqn8oq8e2s1pjoq2jlk2c9m476ugma.apps.googleusercontent.com";
-const GS_WANT = "320deca74c", PC_VER = "v2.3m";   // 이 화면과 짝인 서버 코드 지문 · PC 프로그램 버전   // PC 프로그램이 화면 파일을 만들 때 넣어 줌
+const GS_WANT = "320deca74c", PC_VER = "v2.3n";   // 이 화면과 짝인 서버 코드 지문 · PC 프로그램 버전   // PC 프로그램이 화면 파일을 만들 때 넣어 줌
 const LIVE = !!API || !!(window.google && google.script);
 
 document.getElementById("stage").textContent = "앱을 여는 중… (3)";
@@ -229,6 +229,18 @@ function verWarn() {   // 서버 코드·PC 자료가 이 화면과 다른 버�
   const w = [D.gs !== GS_WANT && "서버 코드가 이 화면과 다른 버전입니다. 관리자 PC: 설정 → 폰 앱 → [서버 코드 복사] → Apps Script에서 새 버전으로 배포 (그래도 보이면 앱을 닫았다 다시 여세요)",
     D.ver && D.ver !== PC_VER && `관리자 PC 자료가 다른 버전(${D.ver})으로 올라와 있습니다. 관리자 PC에서 ${PC_VER} 프로그램을 실행해 주세요`].filter(Boolean);
   return w.map(t => `<div class="card" style="border-color:var(--yellow);color:var(--yellow);font-size:13.5px;line-height:1.6">⚠ ${t}</div>`).join("");
+}
+// 홈 급여 금액: 옆 사람이 볼 수 있어 가려 두고, 누르면 10초 동안 보임 (급여 탭에서는 그대로 보임)
+const PAY_HIDE = `<span style="letter-spacing:2px;color:var(--sub)">● ● ● ●</span><span class="won">원</span>`;
+function peekPay() {
+  const s = D.me.slips[0], el = $("#paynet"), hint = $("#payhint");
+  if (!s || !el) return;
+  clearTimeout(peekPay.t);
+  const shown = el.dataset.on === "1";
+  el.dataset.on = shown ? "" : "1";
+  el.innerHTML = shown ? PAY_HIDE : `${won(s.net)}<span class="won">원</span>`;
+  hint.textContent = shown ? "눌러서 금액 보기" : "지급일 " + s.paid + " · 누르면 가림";
+  if (!shown) peekPay.t = setTimeout(() => { if ($("#paynet") === el && el.dataset.on) peekPay(); }, 10000);
 }
 let PREV = null;   // 신청서를 열기 전 화면 (취소·이전·신청 후 돌아갈 곳)
 function go(k, s = null) {
@@ -547,8 +559,8 @@ const VIEW = {
     if (sub && sub.startsWith("n:")) return NOTICE(sub.slice(2));
     {   // 홈: 전 직원 같은 화면 — 공지 · 내 근무지 · 인원 현황 · 내 급여·연차 (자금은 임원만 '자금' 탭)
       const s = me.slips[0], lv = me.leave;
-      return `${NOTICE_CARD()}${MY_STATUS()}${TEAM_TODAY()}<div class="grid"><div class="card"><h3>${s ? ymText(s.ym) + " 실수령액" : "급여"}</h3><div class="big num" style="font-size:22px;white-space:nowrap">${s ? won(s.net) : "-"}<span class="won">원</span></div>
-          <div class="muted">${s ? "지급일 " + s.paid : ""}</div></div>
+      return `${NOTICE_CARD()}${MY_STATUS()}${TEAM_TODAY()}<div class="grid"><div class="card"><h3>${s ? ymText(s.ym) + " 실수령액" : "급여"}</h3><div class="big num" id="paynet" style="font-size:22px;white-space:nowrap${s ? ";cursor:pointer" : ""}" ${s ? 'onclick="peekPay()"' : ""}>${s ? PAY_HIDE : "-"}</div>
+          <div class="muted" id="payhint">${s ? "눌러서 금액 보기" : ""}</div></div>
         <div class="card"><h3>남은 연차</h3><div class="big" style="font-size:22px">${lv ? lv.left : "-"}<span class="won">일</span></div></div></div>
         <div class="muted" style="text-align:center">자료 기준 ${D.updated}</div>${ADD_BTN}`;
     }
@@ -1179,7 +1191,7 @@ function DEMO(b) {               // 예시 화면: 서버 대신 이 폰 안에�
   if (LIVE && await call({}) && !document.querySelector("main input, main textarea")) render();   // 새 자료를 받으면 바꿈 (입력 중인 화면은 그대로)
   else if (location.hash.length > 1) demo().then(() => go(location.hash.slice(1).split(",")[0], location.hash.split(",")[1] ?? null));
 })();
-Object.assign(window, { admSet, admOpen, apSet, mailForm, sendMail, lvApply, delStatus, otPreview, weekView, cellInfo, setOffice, setField, openN, nYear, sendN, delN, goBack, site, report, pickTrip, setP, yStep, reload, go, demo, send, decide, cancelReq, photo, preview, lvDays });  // 버튼에서 부르는 것만 밖으로
+Object.assign(window, { peekPay, admSet, admOpen, apSet, mailForm, sendMail, lvApply, delStatus, otPreview, weekView, cellInfo, setOffice, setField, openN, nYear, sendN, delN, goBack, site, report, pickTrip, setP, yStep, reload, go, demo, send, decide, cancelReq, photo, preview, lvDays });  // 버튼에서 부르는 것만 밖으로
 })();
 </script>
 <script>
