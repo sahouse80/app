@@ -109,7 +109,7 @@ document.getElementById("stage").textContent = "앱을 여는 중… (2)";
 (() => {
 // 서버 주소(API)가 들어 있으면 실제 자료 (구글 로그인 증표로 회사 계정 확인) · Apps Script 안에서 열려도 실제 자료 · 둘 다 아니면 예시 화면
 const API = "https://script.google.com/macros/s/AKfycbyZD4pcoAjK8wI8c9RJKfC01Car8HdKEcY3liXXp8iq6w33NY7hLn4AX3UUVrG3b3ni/exec", CLIENT = "932318548797-hbqqn8oq8e2s1pjoq2jlk2c9m476ugma.apps.googleusercontent.com";
-const GS_WANT = "a8deccd991", PC_VER = "v2.3w";   // 이 화면과 짝인 서버 코드 지문 · PC 프로그램 버전   // PC 프로그램이 화면 파일을 만들 때 넣어 줌
+const GS_WANT = "a8deccd991", PC_VER = "v2.3x";   // 이 화면과 짝인 서버 코드 지문 · PC 프로그램 버전   // PC 프로그램이 화면 파일을 만들 때 넣어 줌
 const LIVE = !!API || !!(window.google && google.script);
 
 document.getElementById("stage").textContent = "앱을 여는 중… (3)";
@@ -361,15 +361,17 @@ function orgFind(v) {   // 연락처 찾기 (입력이 멈추면 목록을 다�
   clearTimeout(orgFind.t);
   orgFind.t = setTimeout(() => { const y = scrollY; render(); scrollTo(0, y); const i = $("main input"); i.focus(); i.setSelectionRange(99, 99); }, 400);
 }
-const MONS = {};   // 월간 현황: 달별로 받아 둔 자료 (받는 중이면 "…")
+const MONS = stored("solvex_mon") || {}, MONF = {};   // 월간 현황: 달별로 받아 둔 자료(폰에 저장) · MONF = 이번 실행에서 새로 받은 달
 let MONM = "", MONP = -1;
-async function monGo(ym) {
+async function monGo(ym) {   // 저장된 자료를 먼저 보여 주고, 실행 후 처음 볼 때만 서버에서 새로 받아 바꿈
   MONM = ym; MONP = -1;
   render();
-  if (MONS[ym]) return;
-  MONS[ym] = "…";   // 한 번만 요청 (받는 동안 다시 그려도 또 부르지 않음)
+  if (MONF[ym]) return;
+  MONF[ym] = 1;
+  if (!MONS[ym]) MONS[ym] = "…";
   const j = await call({ action: "month", ym }, true);
-  MONS[ym] = j && j.days ? j : j ? "old" : null;   // old = 서버 코드가 예전 버전
+  if (j && j.days) { MONS[ym] = j; store("solvex_mon", Object.fromEntries(Object.entries(MONS).filter(([, v]) => v && v.days).sort().slice(-6))); }
+  else if (!MONS[ym] || !MONS[ym].days) { MONS[ym] = j ? "old" : null; MONF[ym] = 0; }   // old = 서버 코드가 예전 버전 · 실패하면 다시 누를 때 재시도
   if (MONM === ym) render();
 }
 function monPick(pi) { MONP = MONP === pi ? -1 : pi; const y = scrollY; render(); scrollTo(0, y); }
@@ -382,7 +384,7 @@ function monRuns(p, days) {   // 같은 근무가 이어지는 날을 한 막대
 }
 function MONTH() {   // 월간 인원 현황: 사람마다 한 달을 가로 막대로 (출장·휴가·외근은 기간 막대) · 사람을 누르면 일정 목록
   const m = MONM || today().slice(0, 7), j = MONS[m];
-  if (j === undefined && LIVE) setTimeout(() => monGo(m));
+  if (MONF[m] === undefined && LIVE) setTimeout(() => monGo(m));
   const head = `<button class="back" onclick="go('home')"><i>‹</i>홈</button><div class="card"><h3>월간 인원 현황</h3>
     <div class="ynav"><button onclick="monGo('${ymAdd(m, -1)}')">‹</button><b>${ymText(m)}</b><button onclick="monGo('${ymAdd(m, 1)}')">›</button></div>`;
   if (!j || j === "…") return head + `<div class="muted" style="margin:10px 0">${j === null ? "불러오지 못했습니다 — ‹ › 를 다시 눌러 주세요" : "불러오는 중…"}</div></div>`;
