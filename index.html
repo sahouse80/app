@@ -2,13 +2,14 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0F1114">
 <title>SOLVEX Automation</title>
 <link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png"><link rel="manifest" href="manifest.json"><meta name="apple-mobile-web-app-title" content="SOLVEX">
 <style>
 :root{--bg:#0F1114;--card:#181B20;--line:#2E333B;--text:#E6E8EB;--sub:#9AA3AE;--blue:#2D6CDF;--green:#3FB97A;--red:#E5534B;--yellow:#E3B341;--orange:#F0883E}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{overflow-x:hidden;-webkit-text-size-adjust:100%;touch-action:manipulation}   /* 화면이 저절로 커지지 않게: 두 번 누름 확대·옆으로 밀림 막음 */
 body{background:var(--bg);color:var(--text);font:15px/1.45 "Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(14px + env(safe-area-inset-top)) 18px 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
 header b{font-size:17px;letter-spacing:.5px;white-space:nowrap}header b small{font-size:13px;font-weight:600;color:#AFC3FF;letter-spacing:0}header .who{margin-left:auto;color:var(--text);font-size:13px;background:#21252B;border:1px solid #3A414B;border-radius:99px;padding:5px 12px}
@@ -79,7 +80,7 @@ header .rf.spinning span{animation:sp .8s linear infinite}header .rf:active{tran
 .muted{color:var(--sub);font-size:13px}
 .todo .row{align-items:flex-start}
 label{display:block;color:var(--sub);font-size:13px;margin:12px 0 5px}label:first-of-type{margin-top:0}
-input,select,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0F1114;color:var(--text);font:15px inherit;color-scheme:dark}
+input,select,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0F1114;color:var(--text);font:16px inherit;color-scheme:dark}   /* 아이폰은 16px보다 작은 입력 칸을 누르면 화면을 키움 */
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue)}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.two input{min-width:0;width:100%}.two label{margin-top:12px}
 .btns{display:flex;gap:8px;margin-top:14px}.btns .btn{flex:1}
@@ -106,7 +107,7 @@ const LIVE = !!API || !!(window.google && google.script);
 
 document.getElementById("stage").textContent = "앱을 여는 중… (3)";
 const $ = s => document.querySelector(s), app = $("#app"), LOGO = $("#logo0").src;
-// 로그인 증표 (구글 ID 토큰, 1시간짜리) · 이 폰에 남겨 둔 지난 자료는 사람(메일)별로 구분
+// 로그인: 구글 ID 토큰(1시간짜리)으로 한 번 확인 → 서버가 준 90일 로그인 유지 열쇠(s)로 계속 씀 · 이 폰에 남겨 둔 지난 자료는 사람(메일)별로 구분
 const store = (k, v) => { try { v === undefined ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
 const stored = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 let TOK = stored("solvex_tok");
@@ -712,13 +713,25 @@ const VIEW = {
   }
 };
 // ── 관리 (앱 관리자만): 매출·견적·외주는 보기만, 메일은 첨부 없는 입금 요청·마감 요청만 (견적서·발주서는 PDF라 PC에서) ──
-let AT = "sales", AY = "", AS = "", AO = "";
+let AT = "sales", AY = "", AS = "", AO = "", AM = "";   // AM: 연장·지출 볼 달
 window.MF = null;   // 쓰는 중인 메일 (화면의 입력 칸이 바로 고침)
 const ESC = { 제출: "var(--blue)", 발주: "var(--yellow)", "마감 완료": "var(--green)", 취소: "var(--sub)" };
 const BSC = o => o.late ? "var(--red)" : /^[③④]/.test(o.state) && /완료/.test(o.state) ? "var(--green)" : /^②|^③/.test(o.state) ? "var(--yellow)" : "var(--blue)";
 const BST = o => o.late ? `${o.state.slice(0, 2)}${o.late}일 지연` : o.state;
 const q = v => String(v ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-function admSet(o) { if (o.AT && o.AT !== AT) { AS = ""; AO = ""; } AT = o.AT || AT; AY = o.AY ?? AY; AS = o.AS ?? AS; AO = o.AO ?? AO; render(); }
+function admSet(o) { if (o.AT && o.AT !== AT) { AS = ""; AO = ""; } AT = o.AT || AT; AY = o.AY ?? AY; AS = o.AS ?? AS; AO = o.AO ?? AO; AM = o.AM ?? AM; render(); }
+const monthNav = () => { const m = AM || today().slice(0, 7);
+  return `<div class="hd" style="margin-bottom:10px"><button class="btn sm" style="width:auto" onclick="admSet({AM:'${ymAdd(m, -1)}'})">‹</button>
+    <b>${ymText(m)}</b><button class="btn sm" style="width:auto" ${m >= today().slice(0, 7) ? "disabled" : ""} onclick="admSet({AM:'${ymAdd(m, 1)}'})">›</button></div>`; };
+const reqWait = (list, t) => list.length ? `<div class="card"><h3>결재 중인 ${t} ${list.length}건</h3><div class="muted" style="margin-bottom:4px">아래 합계에는 관리자 PC에서 반영된 것만 들어갑니다</div>
+  ${list.map(r => `<div class="row"><div class="l"><div>${q(r.name)}</div><div class="s">${reqText(r)}${r.data.amount ? " · " + won(+r.data.amount) + "원" : ""}</div></div>
+    ${pill(r.status === "대기" ? "승인 대기" : "반영 대기", r.status === "대기" ? "var(--yellow)" : "var(--blue)")}</div>`).join("")}</div>` : "";
+async function lvApply(ids) {   // 승인된 휴가 → 반영 (폰에서 바로 · 연차 장부는 관리자 PC가 켜지면 자동)
+  if (!confirm(`휴가 ${ids.length}건을 반영할까요?\n신청자에게 처리 완료 메일이 갑니다.`)) return;
+  if (await call({ action: "lvapply", ids })) { render(); toast("반영했습니다"); }
+}
+const leaveEnd = x => (String(x.memo || "").match(/~\s*(\d{4}-\d{2}-\d{2})/) || [])[1] || x.date;   // 휴가 '~끝날' (메모에 적힘)
+const lvMemo = x => String(x.memo || "").replace(/~\s*\d{4}-\d{2}-\d{2}/, "").trim();
 const yNow = () => AY || today().slice(0, 4);
 const yearChips = list => { const ys = [...new Set([today().slice(0, 4), ...list.map(x => x.date.slice(0, 4))])].sort().reverse();
   return `<div class="chips">${[...ys, "전체"].map(y => `<button class="${yNow() === y ? "on" : ""}" onclick="admSet({AY:'${y}'})">${y === "전체" ? "전체" : y + "년"}</button>`).join("")}</div>`; };
@@ -738,7 +751,7 @@ function book(list, F, cur, key, mailBtn) {   // 매출·외주 목록: 연도 �
 }
 const ADM = {
   home() {
-    return `<div class="chips">${[["sales", "매출"], ["est", "견적"], ["out", "외주"]].map(([k, t]) => `<button class="${AT === k ? "on" : ""}" onclick="admSet({AT:'${k}'})">${t}</button>`).join("")}</div>
+    return `<div class="chips">${[["sales", "매출"], ["est", "견적"], ["out", "외주"], ["lv", "휴가"], ["ot", "연장"], ["exp", "지출"]].map(([k, t]) => `<button class="${AT === k ? "on" : ""}" onclick="admSet({AT:'${k}'})">${t}</button>`).join("")}</div>
       ${ADM[AT + "List"]()}`;
   },
   salesList() {
@@ -770,6 +783,66 @@ const ADM = {
         ${kvs([["업체", e.partner], ["받는 분", e.attn], ["품명", e.title], ["작성일", e.date], ["공급가", won(e.amount) + "원 (VAT 별도)"], ["단계 변경일", e.status_date], ["메모", e.memo]])}</div>
       ${e.items.length ? `<div class="card"><h3>품목 ${e.items.length}줄</h3>${e.items.map(it => `<div class="row"><div class="l"><div>${q(it.desc)}</div>
         <div class="s">${q(it.cat)} · ${won(it.qty)} ${q(it.unit)} × ${won(it.price)}${it.note ? " · " + q(it.note) : ""}</div></div><b class="num">${won(it.qty * it.price)}</b></div>`).join("")}</div>` : ""}`;
+  },
+  lvList() {   // 직원 휴가: 다가오는 휴가 · 결재 중 · 직원별 연차
+    const A = D.adm, t = today(), soon = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+    const up = A.staff.flatMap(p => p.leaves.map(x => Object.assign({ who: p.name }, x))).filter(x => leaveEnd(x) >= t && x.date <= soon).sort((a, c) => a.date.localeCompare(c.date));
+    const ok = A.lvreq.filter(r => r.status === "승인");
+    const span = x => leaveEnd(x) !== x.date ? `${x.date.slice(5)} ~ ${leaveEnd(x).slice(5)}` : x.date.slice(5);
+    return `<div class="card"><h3>오늘·다가오는 휴가 ${up.length}건 <span class="s">(30일 안)</span></h3>
+        ${up.map(x => `<div class="row"><div class="l"><div>${q(x.who)} · ${q(x.kind || "연차")}</div><div class="s">${span(x)} · ${x.days}일${lvMemo(x) ? " · " + q(lvMemo(x)) : ""}</div></div>
+          ${x.date <= t ? pill("휴가 중", "var(--green)") : pill(x.date.slice(5), "var(--blue)")}</div>`).join("") || '<div class="muted">예정된 휴가가 없습니다</div>'}</div>
+      ${A.lvreq.length ? `<div class="card"><div class="hd"><h3>결재 중인 휴가 신청 ${A.lvreq.length}건</h3>${ok.length > 1 ? `<button class="btn sm primary" style="width:auto" onclick='lvApply(${JSON.stringify(ok.map(r => r.id))})'>모두 반영</button>` : ""}</div>
+        <div class="muted" style="margin-bottom:4px">임원이 승인한 휴가는 여기서 반영하면 바로 그 직원의 연차에 들어갑니다</div>
+        ${A.lvreq.map(r => `<div class="row"><div class="l"><div>${q(r.name)}</div><div class="s">${reqText(r)}</div></div>
+          ${r.status === "대기" ? pill("승인 대기", "var(--yellow)") : `<button class="btn sm primary" style="width:auto" onclick="lvApply(['${r.id}'])">반영</button>`}</div>`).join("")}</div>` : ""}
+      <div class="card"><h3>직원별 연차 ${A.staff.length}명</h3>${A.staff.map((p, i) => { const L = p.leave || {};
+        return `<div class="row nt" onclick="go('adm','lv:${i}')"><div class="l"><div>${q(p.name)} <span class="s">${q(p.position)}</span></div>
+          <div class="s">사용 ${L.used ?? "-"}일 / 발생 ${L.grant ?? "-"}일${L.end ? " · ~" + L.end : ""}</div></div>
+          <div style="text-align:right"><b class="num" style="color:${L.left < 3 ? "var(--yellow)" : "inherit"}">${L.left ?? "-"}일</b><div class="s">남음</div></div><span class="chev">›</span></div>`; }).join("")}</div>`;
+  },
+  lv(i) {
+    const p = D.adm.staff[+i];
+    if (!p) return back("휴가") + '<div class="card muted">직원을 찾을 수 없습니다</div>';
+    const L = p.leave || {}, list = inYear(p.leaves).sort((a, c) => c.date.localeCompare(a.date));
+    return `${back("휴가")}<div class="card"><h3>${q(p.name)} ${q(p.position)}</h3>
+        ${stat([["발생", (L.grant ?? "-") + "일"], ["사용", (L.used ?? "-") + "일"], ["남음", (L.left ?? "-") + "일", "var(--blue)"]])}
+        ${kvs([["연차 기간", L.start ? `${L.start} ~ ${L.end}` : ""], ["기준", L.rule]])}</div>
+      <div class="card"><h3>휴가 ${list.length}건</h3>${yearChips(p.leaves.length ? p.leaves : [{ date: today() }])}
+        ${list.map(x => `<div class="row"><div class="l"><div>${q(x.kind || "연차")} · ${x.days}일</div><div class="s">${x.date}${leaveEnd(x) !== x.date ? " ~ " + leaveEnd(x) : ""}${lvMemo(x) ? " · " + q(lvMemo(x)) : ""}</div></div></div>`).join("")
+          || '<div class="muted">휴가가 없습니다</div>'}</div>`;
+  },
+  otList() {   // 직원 연장 근무: 달별 사람마다 합계 → 누르면 건별
+    const m = AM || today().slice(0, 7), rows = D.adm.ot.filter(x => x.date.startsWith(m)), H = x => x.ot + x.night + x.hol + x.hol_x;
+    const ppl = [...new Set(rows.map(x => x.name))].map(n => { const l = rows.filter(x => x.name === n);
+      return { n, l, h: l.reduce((t, x) => t + H(x), 0), k: ["ot", "night", "hol", "hol_x"].map(k => l.reduce((t, x) => t + x[k], 0)) }; }).sort((a, c) => c.h - a.h);
+    return `${reqWait(D.adm.otreq, "연장 근무")}<div class="card"><h3>직원별 연장 근무 ${ppl.length}명</h3>${monthNav()}
+      ${stat([["합계", OH(ppl.reduce((t, p) => t + p.h, 0)) + "h"], ["건수", rows.length + "건"], ["인원", ppl.length + "명"]])}
+      ${ppl.map(p => `<div class="row nt" onclick="go('adm','otp:${q(p.n)}')"><div class="l"><div>${q(p.n)}</div>
+        <div class="s">${[["연장", 0], ["야간", 1], ["휴일", 2], ["휴일 8h 초과", 3]].filter(([, i]) => p.k[i]).map(([t, i]) => `${t} ${OH(p.k[i])}h`).join(" · ")}</div></div>
+        <div style="text-align:right"><b class="num">${OH(p.h)}h</b><div class="s">${p.l.length}건</div></div><span class="chev">›</span></div>`).join("") || '<div class="muted">이 달 연장 근무가 없습니다</div>'}</div>`;
+  },
+  otp(n) {
+    const m = AM || today().slice(0, 7), l = D.adm.ot.filter(x => x.name === n && x.date.startsWith(m)).sort((a, c) => a.date.localeCompare(c.date));
+    return `${back("연장 근무")}<div class="card"><h3>${q(n)} · ${ymText(m)} ${l.length}건</h3>
+      ${l.map(x => `<div class="row"><div class="l"><div>${x.date.slice(5)} ${x.start}~${x.end}</div><div class="s">${[["연장", x.ot], ["야간", x.night], ["휴일", x.hol], ["휴일 8h 초과", x.hol_x]].filter(y => y[1]).map(y => `${y[0]} ${OH(y[1])}h`).join(" · ")}${x.site ? " · " + q(x.site) : ""}${x.memo ? " · " + q(x.memo) : ""}</div></div>
+        <b class="num">${OH(x.ot + x.night + x.hol + x.hol_x)}h</b></div>`).join("") || '<div class="muted">없습니다</div>'}</div>`;
+  },
+  expList() {   // 직원 지출결의: 귀속월별 사람마다 법인카드·개인 지출 → 누르면 건별
+    const m = AM || today().slice(0, 7), rows = D.adm.exp.filter(x => x.ym === m), sum = l => l.reduce((t, x) => t + x.amount, 0);
+    const ppl = [...new Set(rows.map(x => x.name))].map(n => { const l = rows.filter(x => x.name === n);
+      return { n, l, card: sum(l.filter(x => x.kind === "card")), cash: sum(l.filter(x => x.kind !== "card")) }; }).sort((a, c) => c.card + c.cash - a.card - a.cash);
+    return `${reqWait(D.adm.expreq, "지출결의")}<div class="card"><h3>직원별 지출결의 ${ppl.length}명</h3>${monthNav()}
+      ${stat([["법인카드", won(sum(rows.filter(x => x.kind === "card"))) + "원"], ["개인 지출", won(sum(rows.filter(x => x.kind !== "card"))) + "원", "var(--yellow)"], ["건수", rows.length + "건"]])}
+      ${ppl.map(p => `<div class="row nt" onclick="go('adm','expp:${q(p.n)}')"><div class="l"><div>${q(p.n)}</div><div class="s">법인카드 ${won(p.card)} · 개인 ${won(p.cash)}</div></div>
+        <div style="text-align:right"><b class="num">${won(p.card + p.cash)}</b><div class="s">${p.l.length}건</div></div><span class="chev">›</span></div>`).join("") || '<div class="muted">이 달 지출결의가 없습니다</div>'}
+      <div class="muted" style="margin-top:10px">${ymText(m)} 귀속 (그달 11일 ~ 다음 달 10일 사용분)</div></div>`;
+  },
+  expp(n) {
+    const m = AM || today().slice(0, 7), l = D.adm.exp.filter(x => x.name === n && x.ym === m).sort((a, c) => a.date.localeCompare(c.date));
+    return `${back("지출결의")}<div class="card"><h3>${q(n)} · ${ymText(m)} ${l.length}건</h3>
+      ${l.map(x => `<div class="row"><div class="l"><div>${x.date.slice(5)} · ${q(x.category)}</div><div class="s">${x.kind === "card" ? "법인카드" : "개인 지출"} · ${q([x.party, x.memo].filter(Boolean).join(" · "))}</div></div>
+        <b class="num">${won(x.amount)}</b></div>`).join("") || '<div class="muted">없습니다</div>'}</div>`;
   },
   sales(id) { return ADM.inv(D.adm.sales, id, "매출"); },
   out(id) { return ADM.inv(D.adm.out, id, "외주"); },
@@ -975,14 +1048,15 @@ async function photo(id) {
 }
 
 async function api(b, again) {   // 웹 호스팅 화면 → 서버: 로그인 증표와 함께 보냄 (만료면 다시 로그인 후 한 번 더)
-  if (!TOK || TOK.exp < Date.now() + 60e3) { if (!await signIn()) return { error: "로그인 화면을 열지 못했습니다 — 인터넷 연결을 확인해 주세요" }; }
+  if (!TOK || (!TOK.s && TOK.exp < Date.now() + 60e3)) { if (!await signIn()) return { error: "로그인 화면을 열지 못했습니다 — 인터넷 연결을 확인해 주세요" }; }
   let t;
-  try { t = await (await fetch(API, { method: "POST", body: JSON.stringify(Object.assign({}, b, { token: TOK.t })) })).text(); }
+  try { t = await (await fetch(API, { method: "POST", body: JSON.stringify(Object.assign({}, b, TOK.s ? { sess: TOK.s } : { token: TOK.t })) })).text(); }
   catch (e) { return { error: "서버에 연결하지 못했습니다 — 인터넷 연결 또는 서버 배포(액세스: 모든 사용자)를 확인해 주세요" }; }
   let j;
   try { j = JSON.parse(t); }
   catch (e) { return { error: "서버 응답 오류 — " + ((t.match(/<title>([^<]*)/) || [])[1] || t.replace(/<[^>]+>/g, " ").trim().slice(0, 80)) }; }   // 구글 오류 페이지면 그 제목
   if (j.relogin && !again) { TOK = null; store("solvex_tok"); return api(b, true); }
+  if (j.sess) { TOK = { s: j.sess, email: TOK.email }; store("solvex_tok", TOK); }   // 로그인 유지 열쇠 (다음부터 구글 로그인 없이)
   return j;
 }
 const server = b => API ? api(b) : new Promise(ok => {
@@ -1045,7 +1119,7 @@ function DEMO(b) {               // 예시 화면: 서버 대신 이 폰 안에�
   if (LIVE && await call({}) && !document.querySelector("main input, main textarea")) render();   // 새 자료를 받으면 바꿈 (입력 중인 화면은 그대로)
   else if (location.hash.length > 1) demo().then(() => go(location.hash.slice(1).split(",")[0], location.hash.split(",")[1] ?? null));
 })();
-Object.assign(window, { admSet, mailForm, sendMail, delStatus, otPreview, weekView, cellInfo, setOffice, setField, openN, nYear, sendN, delN, goBack, site, report, pickTrip, setP, yStep, reload, go, demo, send, decide, cancelReq, photo, preview, lvDays });  // 버튼에서 부르는 것만 밖으로
+Object.assign(window, { admSet, mailForm, sendMail, lvApply, delStatus, otPreview, weekView, cellInfo, setOffice, setField, openN, nYear, sendN, delN, goBack, site, report, pickTrip, setP, yStep, reload, go, demo, send, decide, cancelReq, photo, preview, lvDays });  // 버튼에서 부르는 것만 밖으로
 })();
 </script>
 <script>
