@@ -102,7 +102,8 @@ document.getElementById("stage").textContent = "앱을 여는 중… (2)";
 <script id="main">
 (() => {
 // 서버 주소(API)가 들어 있으면 실제 자료 (구글 로그인 증표로 회사 계정 확인) · Apps Script 안에서 열려도 실제 자료 · 둘 다 아니면 예시 화면
-const API = "https://script.google.com/macros/s/AKfycbyZD4pcoAjK8wI8c9RJKfC01Car8HdKEcY3liXXp8iq6w33NY7hLn4AX3UUVrG3b3ni/exec", CLIENT = "932318548797-hbqqn8oq8e2s1pjoq2jlk2c9m476ugma.apps.googleusercontent.com";   // PC 프로그램이 화면 파일을 만들 때 넣어 줌
+const API = "https://script.google.com/macros/s/AKfycbyZD4pcoAjK8wI8c9RJKfC01Car8HdKEcY3liXXp8iq6w33NY7hLn4AX3UUVrG3b3ni/exec", CLIENT = "932318548797-hbqqn8oq8e2s1pjoq2jlk2c9m476ugma.apps.googleusercontent.com";
+const GS_WANT = "511db292da", PC_VER = "v2.3l";   // 이 화면과 짝인 서버 코드 지문 · PC 프로그램 버전   // PC 프로그램이 화면 파일을 만들 때 넣어 줌
 const LIVE = !!API || !!(window.google && google.script);
 
 document.getElementById("stage").textContent = "앱을 여는 중… (3)";
@@ -219,9 +220,15 @@ function render() {
   const me = D.me, tabs = [["home", "홈"], ...(me.exec ? [["fund", "자금"]] : []), ["pay", "급여"], ["leave", "연차"], ["trip", "출장"], ["exp", "지출"], ["req", me.exec ? "결재" : "신청"], ...(me.admin ? [["adm", "관리"]] : [])];
   const n = (D.approve || []).length, nu = unread();
   app.innerHTML = `<header><img src="${LOGO}"><b>SOLVEX <small>Automation</small></b><span class="who" onclick="go('home','info')" style="cursor:pointer">${me.name} ${me.position} ›</span>${LIVE ? '<button class="rf" onclick="reload()" title="새로 받기"><span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></span></button>' : ""}</header>
-    <main>${VIEW[tab]()}</main>
+    <main>${verWarn()}${VIEW[tab]()}</main>
     <nav>${tabs.map(([k, t]) => `<button class="${k === tab ? "on" : ""}" onclick="go('${k}')">${svg(k)}${t}${k === "req" && n ? `<span class="badge">${n}</span>` : k === "home" && nu ? `<span class="badge">${nu}</span>` : ""}</button>`).join("")}</nav>`;
   scrollTo(0, 0);
+}
+function verWarn() {   // 서버 코드·PC 자료가 이 화면과 다른 버전이면 (임원·관리자에게만) 할 일을 알려 줌
+  if (!API || !D || !(D.me.exec || D.me.admin) || !GS_WANT) return "";
+  const w = [D.gs !== GS_WANT && "서버 코드가 이 화면과 다른 버전입니다. 관리자 PC: 설정 → 폰 앱 → [서버 코드 복사] → Apps Script에서 새 버전으로 배포 (그래도 보이면 앱을 닫았다 다시 여세요)",
+    D.ver && D.ver !== PC_VER && `관리자 PC 자료가 다른 버전(${D.ver})으로 올라와 있습니다. 관리자 PC에서 ${PC_VER} 프로그램을 실행해 주세요`].filter(Boolean);
+  return w.map(t => `<div class="card" style="border-color:var(--yellow);color:var(--yellow);font-size:13.5px;line-height:1.6">⚠ ${t}</div>`).join("");
 }
 let PREV = null;   // 신청서를 열기 전 화면 (취소·이전·신청 후 돌아갈 곳)
 function go(k, s = null) {
