@@ -737,6 +737,14 @@ function apBar(list, key) {   // 기간 고르기 + (여러 달이면) 월별 �
     ${AP.mode === "c" ? `<div class="two" style="margin-bottom:10px"><input type="month" value="${a}" onchange="apSet({from:this.value})"><input type="month" value="${b}" onchange="apSet({to:this.value})"></div>` : ""}`;
 }
 const inAP = (list, key) => { const [a, b] = apRange(); return list.filter(x => x[key].slice(0, 7) >= a && x[key].slice(0, 7) <= b); };
+function catCard(rows, title) {   // 항목(계정)별 금액 · 비율 막대 (많은 순)
+  const tot = rows.reduce((t, x) => t + x.amount, 0), cats = {};
+  rows.forEach(x => cats[x.category || "기타"] = (cats[x.category || "기타"] || 0) + x.amount);
+  return tot ? `<div class="card"><h3>${title}</h3>${Object.entries(cats).sort((a, c) => c[1] - a[1]).map(([k, v]) => `<div style="padding:8px 0">
+    <div class="hd" style="margin:0"><span>${q(k)} <span class="s">${rows.filter(x => (x.category || "기타") === k).length}건</span></span>
+      <span><b class="num">${won(v)}</b> <span class="s" style="display:inline-block;min-width:38px;text-align:right">${Math.round(v * 100 / tot)}%</span></span></div>
+    <div class="meter" style="margin-top:6px"><i style="width:${v * 100 / tot}%"></i></div></div>`).join("")}</div>` : "";
+}
 function byMonth(rows, key, val, fmt) {   // 월별 합계 (기간이 여러 달일 때)
   const ms = [...new Set(rows.map(x => x[key].slice(0, 7)))].sort().reverse();
   return ms.length > 1 ? `<div class="card"><h3>월별 합계</h3>${ms.map(m => { const l = rows.filter(x => x[key].startsWith(m));
@@ -876,11 +884,15 @@ const ADM = {
       ${ppl.map(p => `<div class="row nt" onclick="go('adm','expp:${q(p.n)}')"><div class="l"><div>${q(p.n)}</div><div class="s">법인카드 ${won(p.card)} · 개인 ${won(p.cash)}</div></div>
         <div style="text-align:right"><b class="num">${won(p.card + p.cash)}</b><div class="s">${p.l.length}건</div></div><span class="chev">›</span></div>`).join("") || '<div class="muted">이 기간 지출결의가 없습니다</div>'}
       <div class="muted" style="margin-top:10px">귀속월 기준 (그달 11일 ~ 다음 달 10일 사용분)</div></div>
+      ${catCard(rows, "항목별 지출 (전 직원)")}
       ${byMonth(rows, "ym", x => x.amount, v => won(v) + "원")}`;
   },
   expp(n) {
-    const l = inAP(D.adm.exp, "ym").filter(x => x.name === n).sort((a, c) => c.date.localeCompare(a.date));
-    return `${back("지출결의")}<div class="card"><h3>${q(n)} · ${apText()} ${l.length}건</h3>
+    const l = inAP(D.adm.exp, "ym").filter(x => x.name === n).sort((a, c) => c.date.localeCompare(a.date)), sum = f => l.filter(f).reduce((t, x) => t + x.amount, 0);
+    return `${back("지출결의")}<div class="card"><h3>${q(n)} · ${apText()}</h3>
+        ${stat([["합계", won(sum(() => 1)) + "원"], ["법인카드", won(sum(x => x.kind === "card")) + "원"], ["개인 지출", won(sum(x => x.kind !== "card")) + "원", "var(--yellow)"]])}</div>
+      ${catCard(l, "항목별 지출")}
+      <div class="card"><h3>세부 내역 ${l.length}건</h3>
       ${l.map(x => `<div class="row"><div class="l"><div>${x.date} · ${q(x.category)}</div><div class="s">${x.kind === "card" ? "법인카드" : "개인 지출"} · ${q([x.party, x.memo].filter(Boolean).join(" · "))}</div></div>
         <b class="num">${won(x.amount)}</b></div>`).join("") || '<div class="muted">없습니다</div>'}</div>`;
   },
@@ -1106,7 +1118,7 @@ const server = b => API ? api(b) : new Promise(ok => {
 });
 let lastBtn = null;   // 마지막으로 누른 버튼 (아이폰은 누른 버튼에 포커스가 안 가서 직접 기억)
 document.addEventListener("click", e => { lastBtn = e.target.closest("button"); }, true);
-const BUSY = { mail: "메일 보내는 중…", status: "표시하는 중…", notice: "등록하는 중…", unnotice: "삭제하는 중…", request: "보내는 중…", cancel: "취소하는 중…", photo: "여는 중…", year: "불러오는 중…" };
+const BUSY = { lvapply: "반영하는 중…", mail: "메일 보내는 중…", status: "표시하는 중…", notice: "등록하는 중…", unnotice: "삭제하는 중…", request: "보내는 중…", cancel: "취소하는 중…", photo: "여는 중…", year: "불러오는 중…" };
 async function call(body, raw = false) {   // 서버 호출 → 새 자료로 화면 갱신 (raw: 결과만 돌려받기)
   const btn = lastBtn, bar = document.getElementById("busy"), old = btn ? btn.innerHTML : "";
   if (btn) {
