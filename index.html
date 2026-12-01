@@ -50,6 +50,7 @@ main{padding:14px;display:flex;flex-direction:column;gap:12px}
 .gd{margin:0 0 6px 56px}
 .ynav{display:flex;align-items:center;justify-content:space-between;margin:4px 0 10px}.ynav b{font-size:17px}
 .ynav button{background:#21252B;border:1px solid var(--line);color:var(--text);border-radius:10px;width:44px;height:36px;font-size:18px}
+.ympick{position:relative;color:var(--text);margin:0;padding:6px 14px;border:1px solid var(--line);border-radius:10px;background:#21252B}.ympick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0}
 .ynav button:disabled{opacity:.3}.two input[type=month]{margin-bottom:6px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 6px;padding:12px;background:#0F1114;border-radius:10px}
 .stats .s{color:var(--sub);font-size:12px}.stats b{font-size:15px}
@@ -109,7 +110,7 @@ document.getElementById("stage").textContent = "앱을 여는 중… (2)";
 (() => {
 // 서버 주소(API)가 들어 있으면 실제 자료 (구글 로그인 증표로 회사 계정 확인) · Apps Script 안에서 열려도 실제 자료 · 둘 다 아니면 예시 화면
 const API = "https://script.google.com/macros/s/AKfycbyZD4pcoAjK8wI8c9RJKfC01Car8HdKEcY3liXXp8iq6w33NY7hLn4AX3UUVrG3b3ni/exec", CLIENT = "932318548797-hbqqn8oq8e2s1pjoq2jlk2c9m476ugma.apps.googleusercontent.com";
-const GS_WANT = "a8deccd991", PC_VER = "v2.3x";   // 이 화면과 짝인 서버 코드 지문 · PC 프로그램 버전   // PC 프로그램이 화면 파일을 만들 때 넣어 줌
+const GS_WANT = "a8deccd991", PC_VER = "v2.3y";   // 이 화면과 짝인 서버 코드 지문 · PC 프로그램 버전   // PC 프로그램이 화면 파일을 만들 때 넣어 줌
 const LIVE = !!API || !!(window.google && google.script);
 
 document.getElementById("stage").textContent = "앱을 여는 중… (3)";
@@ -385,8 +386,12 @@ function monRuns(p, days) {   // 같은 근무가 이어지는 날을 한 막대
 function MONTH() {   // 월간 인원 현황: 사람마다 한 달을 가로 막대로 (출장·휴가·외근은 기간 막대) · 사람을 누르면 일정 목록
   const m = MONM || today().slice(0, 7), j = MONS[m];
   if (MONF[m] === undefined && LIVE) setTimeout(() => monGo(m));
-  const head = `<button class="back" onclick="go('home')"><i>‹</i>홈</button><div class="card"><h3>월간 인원 현황</h3>
-    <div class="ynav"><button onclick="monGo('${ymAdd(m, -1)}')">‹</button><b>${ymText(m)}</b><button onclick="monGo('${ymAdd(m, 1)}')">›</button></div>`;
+  const head = `<button class="back" onclick="go('home')"><i>‹</i>홈</button><div class="card"><h3 style="display:flex;justify-content:space-between;align-items:center">월간 인원 현황
+      ${m !== today().slice(0, 7) ? `<button class="pill" style="color:var(--blue);border-color:var(--blue);background:none" onclick="monGo('${today().slice(0, 7)}')">이번 달</button>` : ""}</h3>
+    <div class="ynav"><button onclick="monGo('${ymAdd(m, -1)}')">‹</button>
+      <label class="ympick"><b>${ymText(m)} ▾</b><input type="month" value="${m}" onchange="this.value && monGo(this.value)"></label>
+      <button onclick="monGo('${ymAdd(m, 1)}')">›</button></div>
+`;
   if (!j || j === "…") return head + `<div class="muted" style="margin:10px 0">${j === null ? "불러오지 못했습니다 — ‹ › 를 다시 눌러 주세요" : "불러오는 중…"}</div></div>`;
   if (j === "old") return head + '<div class="muted" style="margin:10px 0;color:var(--yellow)">서버 코드가 예전 버전입니다. 관리자 PC에서 [서버 코드 복사] → 새 버전 배포 후 볼 수 있습니다</div></div>';
   const n = j.days.length, pct = i => (i / n * 100).toFixed(2) + "%", ti = j.days.indexOf(today());
