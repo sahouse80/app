@@ -103,7 +103,7 @@ document.getElementById("stage").textContent = "앱을 여는 중… (2)";
 (() => {
 // 서버 주소(API)가 들어 있으면 실제 자료 (구글 로그인 증표로 회사 계정 확인) · Apps Script 안에서 열려도 실제 자료 · 둘 다 아니면 예시 화면
 const API = "https://script.google.com/macros/s/AKfycbyZD4pcoAjK8wI8c9RJKfC01Car8HdKEcY3liXXp8iq6w33NY7hLn4AX3UUVrG3b3ni/exec", CLIENT = "932318548797-hbqqn8oq8e2s1pjoq2jlk2c9m476ugma.apps.googleusercontent.com";
-const GS_WANT = "320deca74c", PC_VER = "v2.3n";   // 이 화면과 짝인 서버 코드 지문 · PC 프로그램 버전   // PC 프로그램이 화면 파일을 만들 때 넣어 줌
+const GS_WANT = "06508c1e9a", PC_VER = "v2.3o";   // 이 화면과 짝인 서버 코드 지문 · PC 프로그램 버전   // PC 프로그램이 화면 파일을 만들 때 넣어 줌
 const LIVE = !!API || !!(window.google && google.script);
 
 document.getElementById("stage").textContent = "앱을 여는 중… (3)";
@@ -171,7 +171,7 @@ function STEPS(kinds) {   // 진행 중인 신청 (대기·승인은 항상, 처
       <div class="s" style="margin-top:6px">${s === "대기" ? "임원 결재를 기다리고 있습니다" : s === "승인" ? `${r.by} 승인 · 회사에서 처리하고 있습니다`
         : done ? `처리가 끝났습니다 (${r.done_at || r.by_at || ""})` : `반려 · ${r.note || "사유 없음"}`}</div></div>`; }).join("")}</div>`;
 }
-const KN = k => ({ 출장: "출장 신청", "출장 보고": "출장 결과 보고", "연장 근무": "연장 근무" })[k] || k;   // 신청 이름 (보이는 글자)
+const KN = k => ({ 출장: "출장 신청", "출장 보고": "출장 결과 보고", "연장 근무": "연장 근무", 증명서: "재직증명서" })[k] || k;   // 신청 이름 (보이는 글자)
 const LB = { 대기: "승인 대기", 승인: "승인", 반려: "반려", 반영: "처리 완료" };   // 직원에게 보이는 상태 이름
 const pill = (t, c) => `<span class="pill" style="background:color-mix(in srgb,${c} 22%,transparent);border:1px solid color-mix(in srgb,${c} 60%,transparent);color:${c}">${t}</span>`;
 const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
@@ -182,6 +182,7 @@ const FIXED = [["email", "회사 메일"], ["join_date", "입사일"], ["dept", 
 function reqText(r) {
   const v = r.data;
   if (r.kind === "출장 보고") return `${v.place} · ${v.start} ~ ${v.end}`;
+  if (r.kind === "증명서") return `${v.lang} · ${v.purpose}`;
   if (r.kind === "연장 근무") return `${v.date} ${v.start}~${v.end} · ${otText(v)}${v.site ? " · " + v.site : ""}`;
   if (r.kind === "정보 변경") return "내 정보 변경: " + Object.values(v.changes || {}).map(c => c[0]).join(", ");
   if (r.kind === "휴가") return `${v.type} ${v.date}${v.end && v.end !== v.date ? " ~ " + v.end : ""} (${v.days}일)${v.memo ? " · " + v.memo : ""}`;
@@ -289,6 +290,77 @@ async function reload() { if (LIVE && await call({ fresh: 1 })) { render(); toas
 // 홈 화면에 추가: 웹 화면이 직접 설치할 수는 없어서(아이폰·구글 화면 제한) 폰에 맞는 방법을 보여 줌
 const ADD_BTN = `<div class="btns"><button class="btn" onclick="go('home','info')">마이페이지</button>
   <button class="btn" onclick="go('home','add')">홈 화면에 추가 방법</button></div>`;
+function TODAY() {   // 홈 맨 위: 오늘 할 일 · 내 일정 (누르면 그 화면으로)
+  const me = D.me, t = today(), wk = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10), rows = [];
+  const row = (go_, txt, sub, c) => rows.push(`<div class="row nt" onclick="${go_}"><div class="l"><div${c ? ` style="color:${c}"` : ""}>${txt}</div>${sub ? `<div class="s">${sub}</div>` : ""}</div><span class="chev">›</span></div>`);
+  const ap = (D.approve || []).length, mine = (D.requests || []).filter(r => r.status === "대기" || r.status === "승인"), nu = unread();
+  if (ap) row("go('req')", `결재 대기 ${ap}건`, "승인 또는 반려해 주세요", "var(--yellow)");
+  if (D.adm) {
+    const lv = (D.adm.lvreq || []).filter(r => r.status === "승인").length, late = (D.adm.sales || []).filter(o => o.late).length;
+    if (lv) row("admOpen('lv')", `휴가 반영 대기 ${lv}건`, "관리 → 휴가에서 반영", "var(--blue)");
+    if (late) row("admOpen('sales','⚠ 지연')", `입금 지연 ${late}건`, "관리 → 매출에서 입금 요청 메일", "var(--red)");
+  }
+  if (nu) row("go('home','notice')", `안 읽은 공지 ${nu}건`, "");
+  if (mine.length) row("go('req')", `처리 중인 내 신청 ${mine.length}건`, mine.slice(0, 2).map(r => KN(r.kind)).join(", ") + (mine.length > 2 ? " …" : ""));
+  const cut = me.exp_cut || 10, day = +t.slice(8), left = cut - day;
+  if (left >= 0 && left <= 3) row("go('exp')", `지출결의 마감 ${left ? `D-${left}` : "오늘"}`, `매달 ${cut}일까지 사용분을 신청해야 이번 급여에 들어갑니다`, "var(--yellow)");
+  const lv = (me.leaves || []).concat((D.seed && D.seed[t.slice(0, 4)] || {}).leaves || []).find(x => x.date > t && x.date <= wk);
+  const tr = (me.trips || []).find(x => x.start > t && x.start <= wk);
+  if (lv) row("go('leave')", `다가오는 휴가 ${lv.date.slice(5)}`, `${lv.kind || "연차"} · ${lv.days}일`);
+  if (tr) row("go('trip')", `다가오는 출장 ${tr.start.slice(5)} ~ ${tr.end.slice(5)}`, tr.place || "");
+  return `<div class="card"><div class="hd"><h3>오늘 할 일</h3><span class="s">${t.slice(5).replace("-", "/")} (${"일월화수목금토"[new Date().getDay()]})</span></div>
+    ${rows.join("") || '<div class="muted" style="padding:6px 0">✓ 오늘 처리할 일이 없습니다</div>'}</div>`;
+}
+function ORG() {   // 회사 정보 · 직원 연락처 · 거래처 담당자 (누르면 전화·메일)
+  const o = D.org || {}, f = (window.ORGQ || "").trim().toLowerCase(), hit = x => !f || JSON.stringify(x).toLowerCase().includes(f);
+  const tel = p => p ? `<a href="tel:${p.replace(/[^0-9+]/g, "")}" style="color:var(--blue)">${p}</a>` : "";
+  const mail_ = m => m ? `<a href="mailto:${m}" style="color:var(--blue)">${m}</a>` : "";
+  return `<button class="back" onclick="go('home')"><i>‹</i>홈</button>
+    <div class="card"><h3>회사 정보</h3>${[["상호", o.name], ["영문 상호", o.name_en], ["대표자", o.ceo], ["사업자등록번호", o.biz_no], ["주소", o.addr], ["영문 주소", o.addr_en]]
+      .filter(x => x[1]).map(([k, v]) => `<div class="kv"><span>${k}</span><span style="text-align:right">${v}</span></div>`).join("")}</div>
+    <input placeholder="이름·회사·번호 찾기" value="${(window.ORGQ || "").replace(/"/g, "&quot;")}" oninput="orgFind(this.value)" style="margin-bottom:12px">
+    <div class="card"><h3>직원 연락처</h3>${(D.contacts || []).filter(hit).map(p => `<div class="row"><div class="l"><div>${p.name} <span class="s">${p.position}</span></div>
+      <div class="s">${[tel(p.phone), mail_(p.email)].filter(Boolean).join(" · ")}</div></div></div>`).join("") || '<div class="muted">없습니다</div>'}</div>
+    <div class="card"><h3>거래처 담당자</h3>${(D.partners || []).filter(hit).map(p => `<div class="row"><div class="l"><div>${p.name} <span class="s">${p.kind}</span></div>
+      <div class="s">${[p.contact, tel(p.phone), mail_(p.email)].filter(Boolean).join(" · ")}</div></div></div>`).join("") || '<div class="muted">없습니다</div>'}</div>`;
+}
+function orgFind(v) {   // 연락처 찾기 (입력이 멈추면 목록을 다시 그림 · 입력 칸은 그대로)
+  window.ORGQ = v;
+  clearTimeout(orgFind.t);
+  orgFind.t = setTimeout(() => { const y = scrollY; render(); scrollTo(0, y); const i = $("main input"); i.focus(); i.setSelectionRange(99, 99); }, 400);
+}
+const CALS = {};   // 팀 달력: 달별로 받아 둔 자료
+let CALM = "", CALD = "";
+async function calGo(ym) {
+  CALM = ym; CALD = "";
+  render();
+  if (!CALS[ym]) { const j = await call({ action: "cal", ym }, true); if (j && j.cal) { CALS[ym] = j.cal; render(); } }
+}
+function CAL() {   // 팀 달력: 날짜마다 휴가(초록)·출장(파랑)·외근(노랑) → 날짜를 누르면 누가 어디인지
+  const m = CALM || today().slice(0, 7), c = CALS[m], first = new Date(+m.slice(0, 4), +m.slice(5) - 1, 1).getDay(), n = new Date(+m.slice(0, 4), +m.slice(5), 0).getDate();
+  if (!c && LIVE) setTimeout(() => calGo(m));
+  const COL = { 휴가: "var(--green)", 출장: "var(--blue)", 외근: "var(--yellow)" }, sel = CALD || (m === today().slice(0, 7) ? today() : "");
+  const cells = Array(first).fill('<div></div>').concat([...Array(n)].map((_, i) => {
+    const x = `${m}-${String(i + 1).padStart(2, "0")}`, l = (c || {})[x] || [], w = (first + i) % 7;
+    return `<div onclick="CALD='${x}';render()" style="border-radius:8px;padding:4px 2px;min-height:46px;cursor:pointer;${x === sel ? "background:#22324F;" : ""}${x === today() ? "outline:1px solid var(--blue);" : ""}">
+      <div style="font-size:12px;color:${w === 0 || (D.holidays || []).includes(x) ? "var(--red)" : w === 6 ? "#6FA8FF" : "var(--text)"}">${i + 1}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:2px;justify-content:center;margin-top:3px">${l.slice(0, 6).map(e => `<i style="width:6px;height:6px;border-radius:3px;background:${COL[e.k]}"></i>`).join("")}</div></div>`; }));
+  const list = sel && c ? c[sel] || [] : [];
+  return `<button class="back" onclick="go('home')"><i>‹</i>홈</button>
+    <div class="card"><div class="hd"><button class="btn sm" style="width:auto" onclick="calGo('${ymAdd(m, -1)}')">‹</button><b>${ymText(m)}</b>
+      <button class="btn sm" style="width:auto" onclick="calGo('${ymAdd(m, 1)}')">›</button></div>
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center">${"일월화수목금토".split("").map((d, i) => `<div class="s" style="padding:4px 0;${i === 0 ? "color:var(--red)" : ""}">${d}</div>`).join("")}${cells.join("")}</div>
+      <div class="s" style="margin-top:10px;display:flex;gap:14px;justify-content:center">${Object.entries(COL).map(([k, v]) => `<span><i style="display:inline-block;width:8px;height:8px;border-radius:4px;background:${v}"></i> ${k}</span>`).join("")}</div>
+      ${c ? "" : '<div class="muted" style="margin-top:8px;text-align:center">불러오는 중…</div>'}</div>
+    ${sel && c ? `<div class="card"><h3>${+sel.slice(5, 7)}월 ${+sel.slice(8)}일 ${list.length}명</h3>${list.map(e => `<div class="row"><div class="l">${e.n}</div>${pill(e.k + (e.t && e.t !== e.k ? " · " + e.t : ""), COL[e.k])}</div>`).join("")
+      || '<div class="muted">모두 사무실 근무 (또는 미입력)</div>'}</div>` : ""}`;
+}
+function certPurpose() {   // 재직증명서 용도 예시 (언어별)
+  const ko = $("#lang").value === "한글", list = ko ? ["금융기관 제출 용도", "관공서 제출 용도", "비자 신청 용도", "회사 제출 용도"]
+    : ["Visa Application Purpose", "Bank Submission Purpose", "Government Submission Purpose"];
+  $("#purposes").innerHTML = list.map(x => `<option value="${x}">`).join("");
+  $("#purpose").value = list[0];
+}
 function INFO_VIEW() {
   const i = D.me.info || {};
   return `<button class="back" onclick="go('home')"><i>‹</i>홈</button>
@@ -547,6 +619,8 @@ const VIEW = {
     const me = D.me;
     if (sub === "add") return ADD();
     if (sub === "info") return INFO_VIEW();
+    if (sub === "org") return ORG();
+    if (sub === "cal") return CAL();
     if (sub === "notice") return NOTICES();
     if (sub === "week") return WEEK();
     if (sub && sub.startsWith("team:")) return TEAM(sub.slice(5));
@@ -559,9 +633,10 @@ const VIEW = {
     if (sub && sub.startsWith("n:")) return NOTICE(sub.slice(2));
     {   // 홈: 전 직원 같은 화면 — 공지 · 내 근무지 · 인원 현황 · 내 급여·연차 (자금은 임원만 '자금' 탭)
       const s = me.slips[0], lv = me.leave;
-      return `${NOTICE_CARD()}${MY_STATUS()}${TEAM_TODAY()}<div class="grid"><div class="card"><h3>${s ? ymText(s.ym) + " 실수령액" : "급여"}</h3><div class="big num" id="paynet" style="font-size:22px;white-space:nowrap${s ? ";cursor:pointer" : ""}" ${s ? 'onclick="peekPay()"' : ""}>${s ? PAY_HIDE : "-"}</div>
+      return `${TODAY()}${NOTICE_CARD()}${MY_STATUS()}${TEAM_TODAY()}<div class="grid"><div class="card"><h3>${s ? ymText(s.ym) + " 실수령액" : "급여"}</h3><div class="big num" id="paynet" style="font-size:22px;white-space:nowrap${s ? ";cursor:pointer" : ""}" ${s ? 'onclick="peekPay()"' : ""}>${s ? PAY_HIDE : "-"}</div>
           <div class="muted" id="payhint">${s ? "눌러서 금액 보기" : ""}</div></div>
         <div class="card"><h3>남은 연차</h3><div class="big" style="font-size:22px">${lv ? lv.left : "-"}<span class="won">일</span></div></div></div>
+        <div class="new" style="margin-bottom:10px"><button class="btn" onclick="go('home','cal')">팀 달력</button><button class="btn" onclick="go('home','org')">회사 정보·연락처</button></div>
         <div class="muted" style="text-align:center">자료 기준 ${D.updated}</div>${ADD_BTN}`;
     }
   },
@@ -724,7 +799,7 @@ const VIEW = {
       <div class="card"><h3>새 신청</h3><div class="new">
         <button class="btn" onclick="go('req','휴가')">휴가</button><button class="btn" onclick="go('req','지출결의')">지출결의</button>
         <button class="btn" onclick="go('req','출장')">출장</button><button class="btn" onclick="go('req','연장 근무')">연장 근무</button></div>
-        <button class="btn" style="margin-top:8px" onclick="go('req','정보 변경')">내 정보 변경</button></div>
+        <div class="new" style="margin-top:8px"><button class="btn" onclick="go('req','정보 변경')">내 정보 변경</button><button class="btn" onclick="go('req','증명서')">재직증명서</button></div></div>
       <div class="card"><h3>처리 중인 내 신청</h3>${mine.filter(r => r.status === "대기" || r.status === "승인").map(reqRow).join("") || '<div class="muted">처리 중인 신청이 없습니다</div>'}</div>
       ${(() => { const list = inP("requests", "at"), n = s => list.filter(r => r.status === s).length;
         return `<div class="card"><h3>내 신청 조회</h3>${periodBar()}
@@ -958,9 +1033,9 @@ async function sendMail() {
 }
 
 const reqRow = r => `<div class="row" style="display:block">
-        <div style="display:flex;justify-content:space-between;align-items:center"><b>${KN(r.kind)}</b>${pill(LB[r.status], ST[r.status])}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center"><b>${KN(r.kind)}</b>${r.kind === "증명서" && r.status === "승인" ? pill("발급 대기", ST.승인) : pill(LB[r.status], ST[r.status])}</div>
         <div style="margin:3px 0">${reqText(r)}${r.data.amount ? ` · <b class="num">${won(r.data.amount)}원</b>` : ""}</div>
-        <div class="s">${r.at} 신청${r.by ? ` · ${r.by} ${r.status === "반려" ? "반려" : "승인"} ${r.by_at}` : ""}${r.note ? ` · "${r.note}"` : ""}</div>
+        <div class="s">${r.at} 신청${r.by && r.by !== "자동" ? ` · ${r.by} ${r.status === "반려" ? "반려" : "승인"} ${r.by_at}` : ""}${r.note ? ` · "${r.note}"` : ""}</div>
         ${r.status === "대기" ? `<button class="btn sm" style="margin-top:8px" onclick="cancelReq('${r.id}')">신청 취소</button>` : ""}</div>`;
 
 const field = (lab, html) => `<label>${lab}</label>${html}`;
@@ -1011,6 +1086,13 @@ const FORM = {
         : k === "dependents" || k === "children" ? `<input id="i_${k}" type="number" min="0" inputmode="numeric" value="${i[k] ?? ""}">`
         : `<input id="i_${k}" value="${(i[k] || "").replace(/"/g, "&quot;")}">`)).join("")}
       <div class="muted" style="margin-top:10px">바꾼 칸만 요청됩니다. 계좌는 은행 이름과 번호를 같이 적어 주세요</div>${formEnd("정보 변경")}</div>`;
+  },
+  증명서() {
+    return `<button class="back" onclick="goBack()"><i>‹</i>이전</button><div class="card"><h3>재직증명서 발급</h3>
+      ${field("언어", `<select id="lang" onchange="certPurpose()"><option>한글</option><option>영문</option></select>`)}
+      ${field("용도 (고르거나 직접 입력)", `<input id="purpose" list="purposes" value="금융기관 제출 용도"><datalist id="purposes"></datalist>`)}
+      <div class="muted" style="margin-top:10px">결재 없이 신청됩니다. 관리자 PC가 켜지면 PDF가 메일로 옵니다 (비밀번호: 생년월일 6자리).
+        영문은 여권 영문 이름·여권번호·영문 주소가 등록돼 있어야 합니다</div>${formEnd("증명서")}</div>`;
   },
   휴가() {
     return `<button class="back" onclick="goBack()"><i>‹</i>이전</button><div class="card"><h3>휴가 신청 · 남은 연차 ${D.me.leave ? D.me.leave.left : "-"}일</h3>
@@ -1096,6 +1178,9 @@ async function send(kind) {
   } else if (kind === "출장 보고") {
     data = { trip_id: RT.id, place: RT.place, start: RT.start, end: RT.end, purpose: v("purpose"), content: v("content"), effect: v("effect") };
     if (!data.content.trim()) return toast("주요 내용을 적어 주세요");
+  } else if (kind === "증명서") {
+    data = { lang: v("lang"), purpose: v("purpose").trim() };
+    if (!data.purpose) return toast("용도를 넣어 주세요");
   } else if (kind === "정보 변경") {
     const i = D.me.info || {}, changes = {};
     INFO.forEach(([k, n]) => { const x = v("i_" + k).trim(), old = String(i[k] ?? ""); if (x && x !== (k === "bank" ? "" : old)) changes[k] = [n, k === "bank" ? i.bank || "" : old, x]; });
@@ -1191,7 +1276,7 @@ function DEMO(b) {               // 예시 화면: 서버 대신 이 폰 안에�
   if (LIVE && await call({}) && !document.querySelector("main input, main textarea")) render();   // 새 자료를 받으면 바꿈 (입력 중인 화면은 그대로)
   else if (location.hash.length > 1) demo().then(() => go(location.hash.slice(1).split(",")[0], location.hash.split(",")[1] ?? null));
 })();
-Object.assign(window, { peekPay, admSet, admOpen, apSet, mailForm, sendMail, lvApply, delStatus, otPreview, weekView, cellInfo, setOffice, setField, openN, nYear, sendN, delN, goBack, site, report, pickTrip, setP, yStep, reload, go, demo, send, decide, cancelReq, photo, preview, lvDays });  // 버튼에서 부르는 것만 밖으로
+Object.assign(window, { orgFind, calGo, certPurpose, peekPay, admSet, admOpen, apSet, mailForm, sendMail, lvApply, delStatus, otPreview, weekView, cellInfo, setOffice, setField, openN, nYear, sendN, delN, goBack, site, report, pickTrip, setP, yStep, reload, go, demo, send, decide, cancelReq, photo, preview, lvDays });  // 버튼에서 부르는 것만 밖으로
 })();
 </script>
 <script>
