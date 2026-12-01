@@ -33,15 +33,19 @@ main{padding:14px;display:flex;flex-direction:column;gap:12px}
 .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}.hd h3{margin:0}
 .nbody{white-space:pre-wrap;line-height:1.75;font-size:15px;margin-top:14px}
 .split{display:flex;height:6px;border-radius:3px;overflow:hidden;margin-top:7px;background:#22262c}.split i{display:block;height:100%}
-.wk{display:grid;grid-template-columns:58px repeat(5,minmax(0,1fr));gap:3px;font-size:11.5px}
-.wk>div{padding:6px 3px;border-radius:6px;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.wk .h{color:var(--sub);font-size:11px}.wk .h.on{color:#fff;font-weight:700}.wk .n{text-align:left;color:var(--text);padding-left:0}
-.wk .c{cursor:pointer;font-weight:600}.wk .c.on{outline:2px solid #fff6}
 .chk{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:14px}.chk input{width:20px;height:20px;flex:none;accent-color:var(--blue)}
 .mrow{display:grid;grid-template-columns:40px 1.25fr 1.25fr 1.1fr 0.7fr;gap:10px;padding:8px 0;border-bottom:1px solid #22262c;text-align:right;align-items:center}
 .mrow span:first-child{text-align:left;color:var(--sub)}.mrow.s{color:var(--sub);font-size:12px;padding-top:0}
 .mrow.c3{grid-template-columns:40px 1fr 1fr 1.1fr}
 .mrow .bar{display:block;height:4px;border-radius:2px;margin:5px 0 0 auto}
+.mon{overflow-x:auto;margin:0 -4px}.mon table{border-collapse:separate;border-spacing:2px;font-size:11.5px}
+.mon th{color:var(--sub);font-weight:500;font-size:11px;min-width:26px;line-height:1.25}.mon th span{font-size:10px;opacity:.8}
+.mon th.n{position:sticky;left:0;background:var(--card);text-align:left;color:var(--text);min-width:52px;padding-right:4px;z-index:1;font-weight:600}
+.mon td{width:26px;height:28px;text-align:center;border-radius:5px;background:#ffffff08;font-weight:700;cursor:pointer}
+.mon .on{outline:1px solid var(--blue)}.mon th.on{color:#fff}.mon td.pick{outline:2px solid #fff}
+.av{flex:none;width:34px;height:34px;border-radius:17px;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;margin-right:10px}
+.ib{flex:none;width:36px;height:36px;border-radius:18px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;margin-left:8px}
+.ib svg{width:18px;height:18px;fill:none;stroke:var(--blue);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ynav{display:flex;align-items:center;justify-content:space-between;margin:4px 0 10px}.ynav b{font-size:17px}
 .ynav button{background:#21252B;border:1px solid var(--line);color:var(--text);border-radius:10px;width:44px;height:36px;font-size:18px}
 .ynav button:disabled{opacity:.3}.two input[type=month]{margin-bottom:6px}
@@ -103,7 +107,7 @@ document.getElementById("stage").textContent = "앱을 여는 중… (2)";
 (() => {
 // 서버 주소(API)가 들어 있으면 실제 자료 (구글 로그인 증표로 회사 계정 확인) · Apps Script 안에서 열려도 실제 자료 · 둘 다 아니면 예시 화면
 const API = "https://script.google.com/macros/s/AKfycbyZD4pcoAjK8wI8c9RJKfC01Car8HdKEcY3liXXp8iq6w33NY7hLn4AX3UUVrG3b3ni/exec", CLIENT = "932318548797-hbqqn8oq8e2s1pjoq2jlk2c9m476ugma.apps.googleusercontent.com";
-const GS_WANT = "06508c1e9a", PC_VER = "v2.3r";   // 이 화면과 짝인 서버 코드 지문 · PC 프로그램 버전   // PC 프로그램이 화면 파일을 만들 때 넣어 줌
+const GS_WANT = "a8deccd991", PC_VER = "v2.3s";   // 이 화면과 짝인 서버 코드 지문 · PC 프로그램 버전   // PC 프로그램이 화면 파일을 만들 때 넣어 줌
 const LIVE = !!API || !!(window.google && google.script);
 
 document.getElementById("stage").textContent = "앱을 여는 중… (3)";
@@ -311,49 +315,62 @@ function TODAY() {   // 홈 맨 위: 오늘 할 일 · 내 일정 (누르면 그
   return `<div class="card"><div class="hd"><h3>오늘 할 일</h3><span class="s">${t.slice(5).replace("-", "/")} (${"일월화수목금토"[new Date().getDay()]})</span></div>
     ${rows.join("") || '<div class="muted" style="padding:6px 0">✓ 오늘 처리할 일이 없습니다</div>'}</div>`;
 }
-function ORG() {   // 회사 정보 · 직원 연락처 · 거래처 담당자 (누르면 전화·메일)
+let OT = "staff", OG = {};   // 연락처: 고른 탭 · 펼친 묶음
+const ICO = { tel: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>' };
+const ibtn = (k, href) => href ? `<a class="ib" href="${href}" onclick="event.stopPropagation()"><svg viewBox="0 0 24 24">${ICO[k]}</svg></a>` : "";
+function orgSet(tab, group, open) { if (tab) OT = tab; if (group) OG[group] = open; const y = scrollY; render(); if (group) scrollTo(0, y); }
+function ORG() {   // 회사 정보 · 연락처: 직원 / 거래처 / 주소록 탭 → 묶음(부서·구분·소속)별로 접고 펴기 · 검색은 전체에서
   const o = D.org || {}, f = (window.ORGQ || "").trim().toLowerCase(), hit = x => !f || JSON.stringify(x).toLowerCase().includes(f);
-  const tel = p => p ? `<a href="tel:${p.replace(/[^0-9+]/g, "")}" style="color:var(--blue)">${p}</a>` : "";
-  const mail_ = m => m ? `<a href="mailto:${m}" style="color:var(--blue)">${m}</a>` : "";
+  const lists = { staff: (D.contacts || []).map(p => ({ n: p.name, r: p.position, g: o.name || "직원", tel: p.phone, mail: p.email })),
+    partner: (D.partners || []).map(p => ({ n: p.contact || p.name, r: p.contact ? p.name : "", g: p.kind || "기타", tel: p.phone, mail: p.email })),
+    book: (D.book || []).map(b => ({ n: b[0], r: b[2], g: b[1] || "기타", tel: b[3], mail: b[4] })) };
+  const tabs = [["staff", "직원"], ["partner", "거래처"], ["book", "주소록"], ["info", "회사 정보"]];
+  const shown = k => k === "info" ? "" : " " + lists[k].filter(hit).length;
+  const hue = t => [...t].reduce((h, c) => h + c.charCodeAt(0), 0) % 360;
+  let body;
+  if (OT === "info") body = `<div class="card">${[["상호", o.name], ["영문 상호", o.name_en], ["대표자", o.ceo], ["사업자등록번호", o.biz_no], ["주소", o.addr], ["영문 주소", o.addr_en]]
+    .filter(x => x[1]).map(([k, v]) => `<div class="kv"><span>${k}</span><span style="text-align:right">${v}</span></div>`).join("")}</div>`;
+  else {
+    const list = lists[OT].filter(hit), gs = [...new Set(list.map(x => x.g))].sort(), many = list.length > 30 && !f;
+    body = gs.map(gname => { const l = list.filter(x => x.g === gname), open = !many || OG[OT + gname] || gs.length === 1;
+      return `<div class="card" style="padding:6px 14px"><div class="row nt" onclick="orgSet('','${OT + gname}',${!open})" style="border:0">
+          <div class="l"><b>${gname}</b> <span class="s">${l.length}명</span></div><span class="chev" style="transform:rotate(${open ? 90 : 0}deg)">›</span></div>
+        ${open ? l.map(x => `<div class="row"><span class="av" style="background:hsl(${hue(x.n)} 45% 32%)">${(x.n || "?")[0]}</span>
+          <div class="l"><div>${x.n}</div><div class="s">${x.r || ""}</div></div>
+          ${ibtn("tel", x.tel && "tel:" + x.tel.replace(/[^0-9+]/g, ""))}${ibtn("mail", x.mail && "mailto:" + x.mail)}</div>`).join("") : ""}</div>`; }).join("")
+      || '<div class="card muted">찾는 연락처가 없습니다</div>';
+  }
   return `<button class="back" onclick="go('home')"><i>‹</i>홈</button>
-    <div class="card"><h3>회사 정보</h3>${[["상호", o.name], ["영문 상호", o.name_en], ["대표자", o.ceo], ["사업자등록번호", o.biz_no], ["주소", o.addr], ["영문 주소", o.addr_en]]
-      .filter(x => x[1]).map(([k, v]) => `<div class="kv"><span>${k}</span><span style="text-align:right">${v}</span></div>`).join("")}</div>
-    <input placeholder="이름·회사·번호 찾기" value="${(window.ORGQ || "").replace(/"/g, "&quot;")}" oninput="orgFind(this.value)" style="margin-bottom:12px">
-    <div class="card"><h3>직원 연락처</h3>${(D.contacts || []).filter(hit).map(p => `<div class="row"><div class="l"><div>${p.name} <span class="s">${p.position}</span></div>
-      <div class="s">${[tel(p.phone), mail_(p.email)].filter(Boolean).join(" · ")}</div></div></div>`).join("") || '<div class="muted">없습니다</div>'}</div>
-    <div class="card"><h3>거래처 담당자</h3>${(D.partners || []).filter(hit).map(p => `<div class="row"><div class="l"><div>${p.name} <span class="s">${p.kind}</span></div>
-      <div class="s">${[p.contact, tel(p.phone), mail_(p.email)].filter(Boolean).join(" · ")}</div></div></div>`).join("") || '<div class="muted">없습니다</div>'}</div>`;
+    <input placeholder="이름 · 회사 · 번호 · 메일 찾기" value="${(window.ORGQ || "").replace(/"/g, "&quot;")}" oninput="orgFind(this.value)" style="margin-bottom:10px">
+    <div class="chips">${tabs.map(([k, t]) => `<button class="${OT === k ? "on" : ""}" onclick="orgSet('${k}')">${t}${shown(k)}</button>`).join("")}</div>${body}`;
 }
 function orgFind(v) {   // 연락처 찾기 (입력이 멈추면 목록을 다시 그림 · 입력 칸은 그대로)
   window.ORGQ = v;
   clearTimeout(orgFind.t);
   orgFind.t = setTimeout(() => { const y = scrollY; render(); scrollTo(0, y); const i = $("main input"); i.focus(); i.setSelectionRange(99, 99); }, 400);
 }
-const CALS = {};   // 팀 달력: 달별로 받아 둔 자료
-let CALM = "", CALD = "";
-async function calGo(ym) {
-  CALM = ym; CALD = "";
+const MONS = {};   // 월간 현황: 달별로 받아 둔 자료
+let MONM = "", MONC = null;
+async function monGo(ym) {
+  MONM = ym; MONC = null;
   render();
-  if (!CALS[ym]) { const j = await call({ action: "cal", ym }, true); if (j && j.cal) { CALS[ym] = j.cal; render(); } }
+  if (!MONS[ym]) { const j = await call({ action: "month", ym }, true); if (j && j.days) { MONS[ym] = j; render(); } }
 }
-function CAL() {   // 팀 달력: 날짜마다 휴가(초록)·출장(파랑)·외근(노랑) → 날짜를 누르면 누가 어디인지
-  const m = CALM || today().slice(0, 7), c = CALS[m], first = new Date(+m.slice(0, 4), +m.slice(5) - 1, 1).getDay(), n = new Date(+m.slice(0, 4), +m.slice(5), 0).getDate();
-  if (!c && LIVE) setTimeout(() => calGo(m));
-  const COL = { 휴가: "var(--green)", 출장: "var(--blue)", 외근: "var(--yellow)" }, sel = CALD || (m === today().slice(0, 7) ? today() : "");
-  const cells = Array(first).fill('<div></div>').concat([...Array(n)].map((_, i) => {
-    const x = `${m}-${String(i + 1).padStart(2, "0")}`, l = (c || {})[x] || [], w = (first + i) % 7;
-    return `<div onclick="CALD='${x}';render()" style="border-radius:8px;padding:4px 2px;min-height:46px;cursor:pointer;${x === sel ? "background:#22324F;" : ""}${x === today() ? "outline:1px solid var(--blue);" : ""}">
-      <div style="font-size:12px;color:${w === 0 || (D.holidays || []).includes(x) ? "var(--red)" : w === 6 ? "#6FA8FF" : "var(--text)"}">${i + 1}</div>
-      <div style="display:flex;flex-wrap:wrap;gap:2px;justify-content:center;margin-top:3px">${l.slice(0, 6).map(e => `<i style="width:6px;height:6px;border-radius:3px;background:${COL[e.k]}"></i>`).join("")}</div></div>`; }));
-  const list = sel && c ? c[sel] || [] : [];
-  return `<button class="back" onclick="go('home')"><i>‹</i>홈</button>
-    <div class="card"><div class="hd"><button class="btn sm" style="width:auto" onclick="calGo('${ymAdd(m, -1)}')">‹</button><b>${ymText(m)}</b>
-      <button class="btn sm" style="width:auto" onclick="calGo('${ymAdd(m, 1)}')">›</button></div>
-      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center">${"일월화수목금토".split("").map((d, i) => `<div class="s" style="padding:4px 0;${i === 0 ? "color:var(--red)" : ""}">${d}</div>`).join("")}${cells.join("")}</div>
-      <div class="s" style="margin-top:10px;display:flex;gap:14px;justify-content:center">${Object.entries(COL).map(([k, v]) => `<span><i style="display:inline-block;width:8px;height:8px;border-radius:4px;background:${v}"></i> ${k}</span>`).join("")}</div>
-      ${c ? "" : '<div class="muted" style="margin-top:8px;text-align:center">불러오는 중…</div>'}</div>
-    ${sel && c ? `<div class="card"><h3>${+sel.slice(5, 7)}월 ${+sel.slice(8)}일 ${list.length}명</h3>${list.map(e => `<div class="row"><div class="l">${e.n}</div>${pill(e.k + (e.t && e.t !== e.k ? " · " + e.t : ""), COL[e.k])}</div>`).join("")
-      || '<div class="muted">모두 사무실 근무 (또는 미입력)</div>'}</div>` : ""}`;
+function monPick(pi, di) { MONC = [pi, di]; const y = scrollY, x = ($(".mon") || {}).scrollLeft; render(); scrollTo(0, y); if ($(".mon")) $(".mon").scrollLeft = x; }
+function MONTH() {   // 월간 인원 현황: 사람(세로) × 날짜(가로, 옆으로 밀어 봄) · 칸을 누르면 자세히
+  const m = MONM || today().slice(0, 7), j = MONS[m], A = { 사무실: "사", 외근: "외", 출장: "출", 휴가: "휴" };
+  if (!j && LIVE) setTimeout(() => monGo(m));
+  const red = x => new Date(x + "T12:00:00Z").getUTCDay() % 6 === 0 || (D.holidays || []).includes(x);
+  const sel = MONC && j ? j.people[MONC[0]] : null, sc = sel && sel.c[MONC[1]];
+  return `<button class="back" onclick="go('home')"><i>‹</i>홈</button><div class="card"><h3>월간 인원 현황</h3>
+    <div class="ynav"><button onclick="monGo('${ymAdd(m, -1)}')">‹</button><b>${ymText(m)}</b><button onclick="monGo('${ymAdd(m, 1)}')">›</button></div>
+    ${j ? `<div class="mon"><table><tr><th class="n"></th>${j.days.map(x => `<th class="${x === today() ? "on" : ""}" style="${red(x) ? "color:var(--red)" : ""}">${+x.slice(8)}<br><span>${"일월화수목금토"[new Date(x + "T12:00:00Z").getUTCDay()]}</span></th>`).join("")}</tr>
+      ${j.people.map((p, pi) => `<tr><th class="n">${p.n}</th>${p.c.map((c, di) => `<td class="${j.days[di] === today() ? "on" : ""}${MONC && MONC[0] === pi && MONC[1] === di ? " pick" : ""}" onclick="monPick(${pi},${di})"
+        style="${c ? `background:color-mix(in srgb,${KC[c[0]]} 30%,transparent);color:${KC[c[0]]}` : red(j.days[di]) ? "opacity:.35" : ""}">${c ? A[c[0]] : ""}</td>`).join("")}</tr>`).join("")}</table></div>
+      <div class="s" style="margin-top:10px;display:flex;gap:12px;flex-wrap:wrap">${Object.entries(A).map(([k, a]) => `<span style="color:${KC[k]}">${a} ${k}</span>`).join("")}<span>· 옆으로 밀어 보세요</span></div>`
+      : '<div class="muted" style="margin:10px 0">불러오는 중…</div>'}</div>
+    ${sel ? `<div class="card"><h3>${sel.n} ${sel.p} · ${mmdd(j.days[MONC[1]])}</h3><div class="row"><div class="l">${sc ? sc[1] || sc[0] : "미입력"}</div>${pill(sc ? sc[0] : "미입력", KC[sc ? sc[0] : ""])}</div></div>` : ""}`;
 }
 function certPurpose() {   // 재직증명서 용도 예시 (언어별)
   const ko = $("#lang").value === "한글", list = ko ? ["금융기관 제출 용도", "관공서 제출 용도", "비자 신청 용도", "회사 제출 용도"]
@@ -478,7 +495,6 @@ async function delN(id) {
 
 // 인원 현황: 오늘 내 근무지(사무실·외근은 본인 입력, 출장·휴가는 기록에서 자동) · 전 직원 오늘 현황 · 주간 표
 const KC = { 사무실: "var(--blue)", 외근: "var(--orange)", 출장: "#A371F7", 휴가: "var(--green)", "": "var(--sub)" };
-let WK = 1;   // 주간 표: 0 지난주 · 1 이번 주 · 2 다음 주
 const myRow = () => D.board && D.board.people.find(p => p.email === D.board.me);   // 로그인한 메일로 본인 찾기
 const tday = () => D.board.days.includes(D.board.today) ? D.board.today : D.board.days[5];   // 주말이면 다음 월요일
 const tcell = p => p.cells[D.board.days.indexOf(tday())];
@@ -511,7 +527,7 @@ function TEAM_TODAY() {   // 홈: 상태별 인원 수 + 이름 한 줄 (직원�
     <div class="split" style="height:8px;margin:6px 0 4px">${gs.map(([k, ps]) => `<i style="width:${ps.length / all * 100}%;background:${KC[k]}"></i>`).join("")}</div>
     ${gs.map(([k, ps]) => `<div class="row nt" onclick="go('home','team:${k}')"><span style="flex:none;width:74px">${pill(`${k || "미입력"} ${ps.length}`, KC[k])}</span>
       <div class="l s" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--text)">${ps.map(p => p.name).join(", ")}</div><span class="chev">›</span></div>`).join("")}
-    <div class="btns"><button class="btn sm" onclick="go('home','team:all')">전체 보기</button><button class="btn sm" onclick="weekView(1)">주간 현황</button></div></div>`;
+    <div class="btns"><button class="btn sm" onclick="go('home','team:all')">전체 보기</button><button class="btn sm" onclick="go('home','month')">월간 현황</button></div></div>`;
 }
 // 연장 근무: 위 = 이번 달 (합계 + 건별 + 등록) · 아래 = 조회 (기간의 달별 합계 → 누르면 그달 내역) · 임원은 직원별 이번 달 합계
 const OH = v => Math.round(v * 100) / 100, OHR = rs => OH(rs.reduce((t, r) => t + (r.data.ot || 0) + (r.data.hol || 0) + (r.data.hol_x || 0), 0));
@@ -556,19 +572,7 @@ function TEAM(f) {   // 인원 현황 목록: 상태 고르기 (외근은 현장
       ${groups().map(([k, g]) => `<button class="${f === k ? "on" : ""}" onclick="go('home','team:${k}')">${k || "미입력"} ${g.length}</button>`).join("")}</div>
     ${ps.map(p => { const c = tcell(p); return `<div class="row"><div class="l"><div>${p.name} <span class="s">${p.position}</span></div>
       <div class="s">${sline(c)}</div>${p.otm ? `<div class="s">이번 달 연장 ${Math.round(p.otm.h * 100) / 100}h</div>` : ""}</div>${pill(c.k || "미입력", KC[c.k])}</div>`; }).join("")}</div>
-    <button class="btn" onclick="weekView(1)">주간 현황</button>`;
-}
-function WEEK() {
-  const b = D.board, days = b.days.slice(WK * 5, WK * 5 + 5), wd = "월화수목금";
-  return `<button class="back" onclick="go('home')"><i>‹</i>홈</button><div class="card"><h3>주간 인원 현황</h3>
-    <div class="ynav"><button onclick="weekView(${WK - 1})" ${WK ? "" : "disabled"}>‹</button><b>${["지난주", "이번 주", "다음 주"][WK]} · ${mmdd(days[0])} ~ ${mmdd(days[4])}</b>
-      <button onclick="weekView(${WK + 1})" ${WK < 2 ? "" : "disabled"}>›</button></div>
-    <div class="wk"><div class="h"></div>${days.map((d, i) => `<div class="h${d === b.today ? " on" : ""}">${wd[i]} ${mmdd(d)}</div>`).join("")}
-      ${b.people.map((p, pi) => `<div class="n">${p.name}</div>${days.map(d => { const c = p.cells[b.days.indexOf(d)];
-        return `<div class="c" style="background:color-mix(in srgb,${KC[c.k]} ${c.k ? 26 : 8}%,transparent);color:${c.k ? KC[c.k] : "var(--sub)"}"
-          onclick="cellInfo(${pi},${b.days.indexOf(d)})">${c.k ? (c.k === "사무실" || c.k === "휴가" ? c.k : c.c || c.t) : "-"}${c.ot ? `<div style="font-size:10px;color:#fff">+${c.ot}h</div>` : ""}</div>`; }).join("")}`).join("")}</div>
-    <div class="muted" style="margin-top:10px">칸을 누르면 자세히 · <span style="color:var(--blue)">사무실</span> · <span style="color:var(--orange)">외근</span> ·
-      <span style="color:#A371F7">출장</span> · <span style="color:var(--green)">휴가</span></div></div>`;
+    <button class="btn" onclick="go('home','month')">월간 현황</button>`;
 }
 function WHERE(id) {   // 외근 입력 · 근무지 수정 (id = 고칠 입력)
   const x = (D.mystatus || []).find(e => e.id === id), t = D.board ? tday() : today(), q = v => String(v || "").replace(/"/g, "&quot;");
@@ -596,11 +600,6 @@ async function delStatus(id) {
   if (!confirm("이 근무지 입력을 지울까요?")) return;
   if (await call({ action: "unstatus", id })) { go("home", "mine"); toast("지웠습니다"); }
 }
-function weekView(w) { WK = w; go("home", "week"); }
-function cellInfo(pi, di) {   // 주간 표 칸 → 자세히
-  const p = D.board.people[pi], c = p.cells[di];
-  toast(`${p.name} ${mmdd(D.board.days[di])} · ${c.k || "미입력"}${sline(c) ? " · " + sline(c) : ""}`);
-}
 async function setOffice() {
   const t = tday();
   if (await call({ action: "status", kind: "사무실", from: t, to: t })) { render(); toast("오늘 사무실 근무로 표시했습니다"); }
@@ -620,9 +619,8 @@ const VIEW = {
     if (sub === "add") return ADD();
     if (sub === "info") return INFO_VIEW();
     if (sub === "org") return ORG();
-    if (sub === "cal") return CAL();
     if (sub === "notice") return NOTICES();
-    if (sub === "week") return WEEK();
+    if (sub === "month") return MONTH();
     if (sub && sub.startsWith("team:")) return TEAM(sub.slice(5));
     if (sub === "where") return WHERE();
     if (sub && sub.startsWith("where:")) return WHERE(sub.slice(6));
@@ -636,7 +634,7 @@ const VIEW = {
       return `${TODAY()}${NOTICE_CARD()}${MY_STATUS()}${TEAM_TODAY()}<div class="grid"><div class="card"><h3>${s ? ymText(s.ym) + " 실수령액" : "급여"}</h3><div class="big num" id="paynet" style="font-size:22px;white-space:nowrap${s ? ";cursor:pointer" : ""}" ${s ? 'onclick="peekPay()"' : ""}>${s ? PAY_HIDE : "-"}</div>
           <div class="muted" id="payhint">${s ? "눌러서 금액 보기" : ""}</div></div>
         <div class="card"><h3>남은 연차</h3><div class="big" style="font-size:22px">${lv ? lv.left : "-"}<span class="won">일</span></div></div></div>
-        <div class="new" style="margin-bottom:10px"><button class="btn" onclick="go('home','cal')">팀 달력</button><button class="btn" onclick="go('home','org')">회사 정보·연락처</button></div>
+        <div class="btns" style="margin-bottom:10px"><button class="btn" onclick="go('home','org')">회사 정보 · 연락처</button></div>
         <div class="muted" style="text-align:center">자료 기준 ${D.updated}</div>${ADD_BTN}`;
     }
   },
@@ -1276,7 +1274,7 @@ function DEMO(b) {               // 예시 화면: 서버 대신 이 폰 안에�
   if (LIVE && await call({}) && !document.querySelector("main input, main textarea")) render();   // 새 자료를 받으면 바꿈 (입력 중인 화면은 그대로)
   else if (location.hash.length > 1) demo().then(() => go(location.hash.slice(1).split(",")[0], location.hash.split(",")[1] ?? null));
 })();
-Object.assign(window, { orgFind, calGo, certPurpose, peekPay, admSet, admOpen, apSet, mailForm, sendMail, lvApply, delStatus, otPreview, weekView, cellInfo, setOffice, setField, openN, nYear, sendN, delN, goBack, site, report, pickTrip, setP, yStep, reload, go, demo, send, decide, cancelReq, photo, preview, lvDays });  // 버튼에서 부르는 것만 밖으로
+Object.assign(window, { orgFind, orgSet, monGo, monPick, certPurpose, peekPay, admSet, admOpen, apSet, mailForm, sendMail, lvApply, delStatus, otPreview, setOffice, setField, openN, nYear, sendN, delN, goBack, site, report, pickTrip, setP, yStep, reload, go, demo, send, decide, cancelReq, photo, preview, lvDays });  // 버튼에서 부르는 것만 밖으로
 })();
 </script>
 <script>
