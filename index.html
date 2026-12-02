@@ -51,6 +51,7 @@ main{padding:14px;display:flex;flex-direction:column;gap:12px}
 .ynav{display:flex;align-items:center;justify-content:space-between;margin:4px 0 10px}.ynav b{font-size:17px}
 .ynav button{background:#21252B;border:1px solid var(--line);color:var(--text);border-radius:10px;width:44px;height:36px;font-size:18px}
 .ymrange{display:flex;align-items:center;gap:8px;margin:0 0 10px}.ymrange span{color:var(--sub)}.ymrange .ympick{flex:1;min-width:0;text-align:center;padding:10px 6px}.ymrange b{font-size:15px}
+.ympick.dpick{display:flex;justify-content:space-between;align-items:center;padding:12px;background:#0F1114;margin:0}.ympick.dpick:focus-within{border-color:var(--blue)}.dpick b{font-weight:500;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dpick i{font-style:normal;color:var(--sub);font-size:12px}
 .ympick{position:relative;overflow:hidden;color:var(--text);margin:0;padding:6px 14px;border:1px solid var(--line);border-radius:10px;background:#21252B}.ympick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0}
 .ynav button:disabled{opacity:.3}.two input[type=month]{margin-bottom:6px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 6px;padding:12px;background:#0F1114;border-radius:10px}
@@ -111,7 +112,7 @@ document.getElementById("stage").textContent = "앱을 여는 중… (2)";
 (() => {
 // 서버 주소(API)가 들어 있으면 실제 자료 (구글 로그인 증표로 회사 계정 확인) · Apps Script 안에서 열려도 실제 자료 · 둘 다 아니면 예시 화면
 const API = "https://script.google.com/macros/s/AKfycbyZD4pcoAjK8wI8c9RJKfC01Car8HdKEcY3liXXp8iq6w33NY7hLn4AX3UUVrG3b3ni/exec", CLIENT = "932318548797-hbqqn8oq8e2s1pjoq2jlk2c9m476ugma.apps.googleusercontent.com";
-const GS_WANT = "a8deccd991", PC_VER = "v2.3z";   // 이 화면과 짝인 서버 코드 지문 · PC 프로그램 버전   // PC 프로그램이 화면 파일을 만들 때 넣어 줌
+const GS_WANT = "a8deccd991", PC_VER = "v2.4a";   // 이 화면과 짝인 서버 코드 지문 · PC 프로그램 버전   // PC 프로그램이 화면 파일을 만들 때 넣어 줌
 const LIVE = !!API || !!(window.google && google.script);
 
 document.getElementById("stage").textContent = "앱을 여는 중… (3)";
@@ -621,7 +622,7 @@ function WHERE(id) {   // 외근 입력 · 근무지 수정 (id = 고칠 입력)
     ${field("현장 · 업체", `<input id="w_site" list="w_sites" value="${q(x && x.site)}" placeholder="예: 한결테크"><datalist id="w_sites">${sites.map(x => `<option value="${x}">`).join("")}</datalist>`)}
     ${field("지역", `<input id="w_area" value="${q(x && x.area)}" placeholder="예: 아산">`)}
     ${field("프로젝트 · 업무", `<input id="w_proj" value="${q(x && x.project)}" placeholder="예: LGES 셀추적 셋업">`)}
-    <div class="two"><div>${field("시작", `<input id="w_from" type="date" value="${x ? x.from : t}">`)}</div><div>${field("끝", `<input id="w_to" type="date" value="${x ? x.to : t}">`)}</div></div>
+    <div class="two"><div>${field("시작", dateIn("w_from", x ? x.from : t))}</div><div>${field("끝", dateIn("w_to", x ? x.to : t))}</div></div>
     <div class="muted" style="margin-top:10px">${x ? "사무실로 바꾸면 현장 칸은 비워도 됩니다. 일정이 일찍 끝났으면 끝 날짜만 고치면 됩니다"
       : "여러 날 같은 현장이면 끝 날짜까지 한 번만 넣으면 됩니다"}</div>
     <div class="btns"><button class="btn" onclick="go('home','${x ? "mine" : ""}')">취소</button><button class="btn primary" onclick="setField('${x ? x.id : ""}')">${x ? "저장" : "등록"}</button></div></div>`;
@@ -1075,6 +1076,11 @@ const reqRow = r => `<div class="row" style="display:block">
         <div class="s">${r.at} 신청${r.by && r.by !== "자동" ? ` · ${r.by} ${r.status === "반려" ? "반려" : "승인"} ${r.by_at}` : ""}${r.note ? ` · "${r.note}"` : ""}</div>
         ${r.status === "대기" ? `<button class="btn sm" style="margin-top:8px" onclick="cancelReq('${r.id}')">신청 취소</button>` : ""}</div>`;
 
+const dtText = (k, v) => !v ? "선택" : k === "time" ? v : k === "month" ? ymText(v)
+  : `${v.replace(/-/g, ".")} (${"일월화수목금토"[new Date(v + "T12:00:00Z").getUTCDay()]})`;
+const dateIn = (id, v, on = "", k = "date") =>   // 날짜·시간 칸: 보이는 글자 + 투명한 입력 칸(누르면 폰 달력) · 아이폰에서도 칸 폭이 맞음
+  `<label class="ympick dpick"><b>${dtText(k, v)}</b><i>▾</i><input id="${id}" type="${k}" value="${v}" oninput="dtShow(this);${on}"></label>`;
+function dtShow(e) { e.parentNode.firstChild.textContent = dtText(e.type, e.value); }
 const field = (lab, html) => `<label>${lab}</label>${html}`;
 const formEnd = kind => `<div class="btns"><button class="btn" onclick="goBack()">취소</button>
   <button class="btn primary" id="send" onclick="send('${kind}')">신청</button></div>`;
@@ -1107,9 +1113,9 @@ const FORM = {
     const site = c && (c.k === "외근" || c.k === "출장") ? [c.c || c.t, c.s].filter(Boolean).join(" · ") : "";
     setTimeout(otPreview, 0);
     return `<button class="back" onclick="goBack()"><i>‹</i>이전</button><div class="card"><h3>연장 근무 등록</h3>
-      ${field("근무일", `<input id="date" type="date" value="${today()}" oninput="otPreview()">`)}
-      <div class="two"><div>${field("시작", '<input id="start" type="time" value="18:00" oninput="otPreview()">')}</div>
-        <div>${field("끝 (다음 날 새벽이면 그대로)", '<input id="end" type="time" value="21:00" oninput="otPreview()">')}</div></div>
+      ${field("근무일", dateIn("date", today(), "otPreview()"))}
+      <div class="two"><div>${field("시작", dateIn("start", "18:00", "otPreview()", "time"))}</div>
+        <div>${field("끝 (다음 날 새벽이면 그대로)", dateIn("end", "21:00", "otPreview()", "time"))}</div></div>
       <div id="otbox" style="background:#0F1114;border-radius:10px;padding:12px;margin-top:12px"></div>
       ${field("현장 · 업무", `<input id="site" value="${site.replace(/"/g, "&quot;")}" placeholder="예: 한결테크 · 셀추적 셋업">`)}
       ${field("사유", '<input id="memo" placeholder="예: 설비 트러블 대응">')}
@@ -1135,15 +1141,15 @@ const FORM = {
     return `<button class="back" onclick="goBack()"><i>‹</i>이전</button><div class="card"><h3>휴가 신청 · 남은 연차 ${D.me.leave ? D.me.leave.left : "-"}일</h3>
       ${field("종류", `<select id="type" onchange="lvDays()">${["연차", "오전 반차", "오후 반차", "경조사", "여름휴가", "병가", "공가", "기타 휴무"].map(x => `<option>${x}</option>`).join("")}</select>`)}
       <div class="muted" id="lvnote">남은 연차에서 빠집니다</div>
-      <div class="two"><div>${field("시작일", `<input type="date" id="date" value="${today()}" onchange="lvDays()">`)}</div>
-      <div id="endbox">${field("종료일", `<input type="date" id="end" value="${today()}" onchange="lvDays()">`)}</div></div>
+      <div class="two"><div>${field("시작일", dateIn("date", today(), "lvDays()"))}</div>
+      <div id="endbox">${field("종료일", dateIn("end", today(), "lvDays()"))}</div></div>
       ${field("일수 (주말 제외 · 공휴일이면 고치세요)", `<input type="number" id="days" step="0.5" min="0.5" value="1">`)}
       ${field("사유", `<input id="memo" placeholder="선택 사항">`)}${formEnd("휴가")}</div>`;
   },
   지출결의() {
     return `<button class="back" onclick="goBack()"><i>‹</i>이전</button><div class="card"><h3>지출결의 신청</h3>
       ${field("결제 수단", `<select id="pay"><option value="개인">개인 지출 (현금·개인 카드 → 급여로 돌려받음)</option><option value="법인카드">법인카드</option></select>`)}
-      <div class="two"><div>${field("사용일", `<input type="date" id="date" value="${today()}">`)}</div>
+      <div class="two"><div>${field("사용일", dateIn("date", today()))}</div>
       <div>${field("계정과목", `<select id="category">${(D.cats || []).map(c => `<option>${c}</option>`).join("")}</select>`)}</div></div>
       ${field("사용처", `<input id="party" placeholder="예: GS25 천안점">`)}
       ${field("내역", `<input id="memo" placeholder="예: 현장 음료">`)}
@@ -1157,8 +1163,8 @@ const FORM = {
     return `<button class="back" onclick="goBack()"><i>‹</i>이전</button><div class="card"><h3>출장 신청</h3>
       ${sites.length ? field("지난 출장지 (고르면 아래가 채워짐)", `<select onchange="site(this.value)"><option value="">직접 입력</option>
         ${sites.map((s, i) => `<option value="${i}">${[s.country, s.city, s.org].filter(Boolean).join(" · ")}</option>`).join("")}</select>`) : ""}
-      <div class="two"><div>${field("출발일", `<input type="date" id="start" value="${today()}">`)}</div>
-      <div>${field("귀국일", `<input type="date" id="end" value="${today()}">`)}</div></div>
+      <div class="two"><div>${field("출발일", dateIn("start", today()))}</div>
+      <div>${field("귀국일", dateIn("end", today()))}</div></div>
       <div class="two"><div>${field("국가", `<input id="country" value="${t.country || ""}">`)}</div>
       <div>${field("도시", `<input id="city" value="${t.city || ""}">`)}</div></div>
       ${field("방문 기관 (등록된 업체)", `<select id="org">${[...new Set([t.org, ...(D.orgs || [])].filter(Boolean))].map(o => `<option ${o === t.org ? "selected" : ""}>${o}</option>`).join("")}</select>`)}
@@ -1185,6 +1191,7 @@ function lvDays() {
   $("#endbox").style.visibility = half ? "hidden" : "";
   if (half) $("#end").value = $("#date").value;
   if ($("#end").value < $("#date").value) $("#end").value = $("#date").value;
+  dtShow($("#end"));
   $("#days").value = half ? 0.5 : weekdays($("#date").value, $("#end").value);
 }
 let PHOTO = "";
@@ -1313,7 +1320,7 @@ function DEMO(b) {               // 예시 화면: 서버 대신 이 폰 안에�
   if (LIVE && await call({}) && !document.querySelector("main input, main textarea")) render();   // 새 자료를 받으면 바꿈 (입력 중인 화면은 그대로)
   else if (location.hash.length > 1) demo().then(() => go(location.hash.slice(1).split(",")[0], location.hash.split(",")[1] ?? null));
 })();
-Object.assign(window, { orgFind, orgSet, monGo, monPick, certPurpose, peekPay, admSet, admOpen, apSet, mailForm, sendMail, lvApply, delStatus, otPreview, setOffice, setField, openN, nYear, sendN, delN, goBack, site, report, pickTrip, setP, yStep, reload, go, demo, send, decide, cancelReq, photo, preview, lvDays });  // 버튼에서 부르는 것만 밖으로
+Object.assign(window, { dtShow, orgFind, orgSet, monGo, monPick, certPurpose, peekPay, admSet, admOpen, apSet, mailForm, sendMail, lvApply, delStatus, otPreview, setOffice, setField, openN, nYear, sendN, delN, goBack, site, report, pickTrip, setP, yStep, reload, go, demo, send, decide, cancelReq, photo, preview, lvDays });  // 버튼에서 부르는 것만 밖으로
 })();
 </script>
 <script>
