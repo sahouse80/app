@@ -112,7 +112,7 @@ document.getElementById("stage").textContent = "앱을 여는 중… (2)";
 (() => {
 // 서버 주소(API)가 들어 있으면 실제 자료 (구글 로그인 증표로 회사 계정 확인) · Apps Script 안에서 열려도 실제 자료 · 둘 다 아니면 예시 화면
 const API = "https://script.google.com/macros/s/AKfycbyZD4pcoAjK8wI8c9RJKfC01Car8HdKEcY3liXXp8iq6w33NY7hLn4AX3UUVrG3b3ni/exec", CLIENT = "932318548797-hbqqn8oq8e2s1pjoq2jlk2c9m476ugma.apps.googleusercontent.com";
-const GS_WANT = "c384be3bab", PC_VER = "v2.4j";   // 이 화면과 짝인 서버 코드 지문 · PC 프로그램 버전   // PC 프로그램이 화면 파일을 만들 때 넣어 줌
+const GS_WANT = "f5947f9aa3", PC_VER = "v2.4l";   // 이 화면과 짝인 서버 코드 지문 · PC 프로그램 버전   // PC 프로그램이 화면 파일을 만들 때 넣어 줌
 const LIVE = !!API || !!(window.google && google.script);
 
 document.getElementById("stage").textContent = "앱을 여는 중… (3)";
@@ -308,24 +308,9 @@ async function reload() { if (LIVE && await call({ fresh: 1 })) { render(); toas
 // 홈 화면에 추가: 웹 화면이 직접 설치할 수는 없어서(아이폰·구글 화면 제한) 폰에 맞는 방법을 보여 줌
 const ADD_BTN = `<div class="btns"><button class="btn" onclick="go('home','info')">마이페이지</button>
   <button class="btn" onclick="go('home','add')">홈 화면에 추가 방법</button></div>`;
-function TODAY() {   // 홈 맨 위: 오늘 할 일 · 내 일정 (누르면 그 화면으로)
-  const me = D.me, t = today(), wk = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10), rows = [];
-  const row = (go_, txt, sub, c) => rows.push(`<div class="row nt" onclick="${go_}"><div class="l"><div${c ? ` style="color:${c}"` : ""}>${txt}</div>${sub ? `<div class="s">${sub}</div>` : ""}</div><span class="chev">›</span></div>`);
-  const ap = (D.approve || []).length, mine = (D.requests || []).filter(r => r.status === "대기" || r.status === "승인"), nu = unread();
-  if (ap) row("go('req')", `결재 대기 ${ap}건`, "승인 또는 반려해 주세요", "var(--yellow)");
-  if (D.adm) {
-    const lv = (D.adm.lvreq || []).filter(r => r.status === "승인").length, late = (D.adm.sales || []).filter(o => o.late).length;
-    if (lv) row("admOpen('lv')", `휴가 반영 대기 ${lv}건`, "관리 → 휴가에서 반영", "var(--blue)");
-    if (late) row("admOpen('sales','⚠ 지연')", `입금 지연 ${late}건`, "관리 → 매출에서 입금 요청 메일", "var(--red)");
-  }
-  if (nu) row("go('home','notice')", `안 읽은 공지 ${nu}건`, "");
-  if (mine.length) row("go('req')", `처리 중인 내 신청 ${mine.length}건`, mine.slice(0, 2).map(r => KN(r.kind)).join(", ") + (mine.length > 2 ? " …" : ""));
-  const cut = me.exp_cut || 10, day = +t.slice(8), left = cut - day;
-  if (left >= 0 && left <= 3) row("go('exp')", `지출결의 마감 ${left ? `D-${left}` : "오늘"}`, `매달 ${cut}일까지 사용분을 신청해야 이번 급여에 들어갑니다`, "var(--yellow)");
-  const lv = (me.leaves || []).concat((D.seed && D.seed[t.slice(0, 4)] || {}).leaves || []).find(x => x.date > t && x.date <= wk);
-  const tr = (me.trips || []).find(x => x.start > t && x.start <= wk);
-  if (lv) row("go('leave')", `다가오는 휴가 ${lv.date.slice(5)}`, `${lv.kind || "연차"} · ${lv.days}일`);
-  if (tr) row("go('trip')", `다가오는 출장 ${tr.start.slice(5)} ~ ${tr.end.slice(5)}`, tr.place || "");
+function TODAY() {   // 홈 맨 위: 오늘 할 일 (서버가 만든 목록 = 아침 메일과 같은 내용) + 안 읽은 공지 (읽음은 폰에만 있음)
+  const t = today(), nu = unread(), list = (D.today || []).concat(nu ? [{ go: "go('home','notice')", txt: `안 읽은 공지 ${nu}건`, sub: "" }] : []);
+  const rows = list.map(x => `<div class="row nt" onclick="${x.go}"><div class="l"><div${x.c ? ` style="color:${x.c}"` : ""}>${q(x.txt)}</div>${x.sub ? `<div class="s">${q(x.sub)}</div>` : ""}</div><span class="chev">›</span></div>`);
   return `<div class="card"><div class="hd"><h3>오늘 할 일</h3><span class="s">${t.slice(5).replace("-", "/")} (${"일월화수목금토"[new Date().getDay()]})</span></div>
     ${rows.join("") || '<div class="muted" style="padding:6px 0">✓ 오늘 처리할 일이 없습니다</div>'}</div>`;
 }
@@ -820,7 +805,7 @@ const VIEW = {
   },
   adm() {
     if (!D.adm) return '<div class="card muted">관리 자료를 받는 중… (위의 새로 받기를 누르세요)</div>';
-    D.adm = Object.assign({ est: [], sales: [], out: [], close: {}, pay: {}, staff: [], lvreq: [], ot: [], otreq: [], exp: [], expreq: [] }, D.adm);   // 관리자 PC가 아직 예전 버전이면 없는 칸
+    D.adm = Object.assign({ est: [], sales: [], out: [], close: {}, pay: {}, staff: [], lvreq: [], ot: [], otreq: [], exp: [], expreq: [], wage: [] }, D.adm);   // 관리자 PC가 아직 예전 버전이면 없는 칸
     const k = sub ? sub.split(":")[0] : "home";
     return ADM[k] && (k !== "mail" || MF) ? ADM[k](sub && sub.slice(sub.indexOf(":") + 1)) : ADM.home();
   },
@@ -860,10 +845,10 @@ function apRange() {   // [시작 달, 끝 달]
 }
 const apText = () => { const [a, b] = apRange(); return a === b ? ymText(a) : `${ymText(a)} ~ ${ymText(b)}`; };
 function apSet(o) { Object.assign(AP, o); if (AP.mode === "y" && !AP.y) AP.y = today().slice(0, 4); render(); }
-function apBar(list, key) {   // 기간 고르기 + (여러 달이면) 월별 합계 → 누르면 그 달만
+function apBar(list, key, first = "이번 달") {   // 기간 고르기 + (여러 달이면) 월별 합계 → 누르면 그 달만
   const chip = (m, t) => `<button class="${AP.mode === m ? "on" : ""}" onclick="apSet({mode:'${m}'})">${t}</button>`, [a, b] = apRange();
   const ys = [...new Set([today().slice(0, 4), ...list.map(x => x[key].slice(0, 4))])].sort().reverse(), i = ys.indexOf(AP.y);
-  return `<div class="chips">${chip("1m", "이번 달")}${chip("3m", "최근 3개월")}${chip("y", "연도별")}${chip("c", "직접 지정")}</div>
+  return `<div class="chips">${chip("1m", first)}${chip("3m", "최근 3개월")}${chip("y", "연도별")}${chip("c", "직접 지정")}</div>
     ${AP.mode === "y" ? `<div class="ynav"><button onclick="apSet({y:'${ys[i + 1]}'})" ${i >= ys.length - 1 ? "disabled" : ""}>‹</button>
       <b>${AP.y}년</b><button onclick="apSet({y:'${ys[i - 1]}'})" ${i <= 0 ? "disabled" : ""}>›</button></div>` : ""}
     ${AP.mode === "c" ? ymRange(a, b, "apSet({from:this.value})", "apSet({to:this.value})") : ""}`;
@@ -893,6 +878,7 @@ async function lvApply(ids) {   // 승인된 휴가 → 반영 (폰에서 바로
 const leaveEnd = x => (String(x.memo || "").match(/~\s*(\d{4}-\d{2}-\d{2})/) || [])[1] || x.date;   // 휴가 '~끝날' (메모에 적힘)
 const lvMemo = x => String(x.memo || "").replace(/~\s*\d{4}-\d{2}-\d{2}/, "").trim();
 const yNow = () => AY || today().slice(0, 4);
+const wageLast = () => D.adm.wage.reduce((m, x) => x.ym > m ? x.ym : m, "") || today().slice(0, 7);   // 급여가 들어간 가장 최근 귀속월
 const yearChips = list => { const ys = [...new Set([today().slice(0, 4), ...list.map(x => x.date.slice(0, 4))])].sort().reverse();
   return `<div class="chips">${[...ys, "전체"].map(y => `<button class="${yNow() === y ? "on" : ""}" onclick="admSet({AY:'${y}'})">${y === "전체" ? "전체" : y + "년"}</button>`).join("")}</div>`; };
 const inYear = list => list.filter(x => yNow() === "전체" || x.date.startsWith(yNow()));
@@ -929,7 +915,32 @@ const ADM = {
       <div class="card"><h3>인사 · 총무</h3>
         ${tile("lv", "", "휴가", `오늘 휴가 ${off.length}명${A.lvreq.length ? ` · 결재 중 ${A.lvreq.length}건` : ""}`, off.length ? off.map(x => x.who).join(", ") : "")}
         ${tile("ot", "", "연장 근무", `${ymText(m)} · ${new Set(otm.map(x => x.name)).size}명${A.otreq.length ? ` · 결재 중 ${A.otreq.length}건` : ""}`, OH(sum(otm, x => x.ot + x.night + x.hol + x.hol_x)) + "h")}
-        ${tile("exp", "", "지출결의", `${ymText(m)} 귀속${A.expreq.length ? ` · 결재 중 ${A.expreq.length}건` : ""}`, won(sum(exm, x => x.amount)) + "원")}</div>`;
+        ${tile("exp", "", "지출결의", `${ymText(m)} 귀속${A.expreq.length ? ` · 결재 중 ${A.expreq.length}건` : ""}`, won(sum(exm, x => x.amount)) + "원")}
+        ${A.wage.length ? tile("wage", "", "급여", `${ymText(wageLast())} 귀속 · ${A.wage.filter(x => x.ym === wageLast()).length}명`, won(sum(A.wage.filter(x => x.ym === wageLast()), x => x.gross)) + "원") : ""}</div>`;
+  },
+  wageList() {   // 직원 급여 (급여대장 귀속월 기준): 기간 합계 · 사람마다 → 누르면 달별 명세
+    const W = D.adm.wage, last = wageLast(), rows = AP.mode === "1m" ? W.filter(x => x.ym === last) : inAP(W, "ym"), sum = (l, k) => l.reduce((t, x) => t + x[k], 0);
+    const ppl = [...new Set(rows.map(x => x.name))].map(n => { const l = rows.filter(x => x.name === n); return { n, p: l[0].position, l }; });
+    return `${home}<div class="card"><h3>급여 · ${AP.mode === "1m" ? ymText(last) + " 귀속" : apText()}</h3>${apBar(W, "ym", "최근 달")}
+      ${stat([["총지급 (세전)", won(sum(rows, "gross")) + "원"], ["실지급", won(sum(rows, "net")) + "원"], ["회사 실부담", won(sum(rows, "cost")) + "원", "var(--yellow)"]])}
+      ${ppl.map(p => `<div class="row nt" onclick="go('adm','wagep:${q(p.n)}')"><div class="l"><div>${q(p.n)} <span class="s">${q(p.p)}</span></div>
+        <div class="s">실지급 ${won(sum(p.l, "net"))} · 공제 ${won(sum(p.l, "deduct"))}${p.l.length > 1 ? ` · ${p.l.length}개월` : ""}</div></div>
+        <div style="text-align:right"><b class="num">${won(sum(p.l, "gross"))}</b><div class="s">총지급</div></div><span class="chev">›</span></div>`).join("") || '<div class="muted">이 기간 급여가 없습니다</div>'}
+      <div class="muted" style="margin-top:10px">급여대장 귀속월 기준 (다음 달 급여일 지급) · 회사 실부담 = 총지급 + 회사 4대보험(산재 제외) + 퇴직금 적립</div></div>
+      ${catCard(rows.flatMap(x => x.pay.map(([category, amount]) => ({ category, amount }))), "지급 항목별 (전 직원)")}
+      ${byMonth(rows, "ym", x => x.gross, v => won(v) + "원")}`;
+  },
+  wagep(n) {
+    const W = D.adm.wage, l = (AP.mode === "1m" ? W.filter(x => x.ym === wageLast()) : inAP(W, "ym")).filter(x => x.name === n), sum = k => l.reduce((t, x) => t + x[k], 0);
+    const items = a => a.map(([k, v]) => `${q(k)} ${won(v)}`).join(" · ");
+    return `${back("급여")}<div class="card"><h3>${q(n)} · ${AP.mode === "1m" ? ymText(wageLast()) + " 귀속" : apText()}</h3>
+        ${stat([["총지급", won(sum("gross")) + "원"], ["공제", won(sum("deduct")) + "원"], ["실지급", won(sum("net")) + "원", "var(--blue)"]])}
+        ${kvs([["회사 4대보험", won(sum("ins")) + "원"], ["퇴직금 적립", won(sum("dc")) + "원"], ["회사 실부담", won(sum("cost")) + "원"]])}</div>
+      <div class="card"><h3>달별 명세 ${l.length}건</h3>
+      ${l.map(x => `<div class="row" style="display:block"><div class="hd" style="margin:0"><b>${ymText(x.ym)} 귀속</b><span><b class="num">${won(x.net)}</b> <span class="s">실지급</span></span></div>
+        <div class="s" style="margin-top:4px">지급 ${x.paid} · 총지급 ${won(x.gross)} · 공제 ${won(x.deduct)}</div>
+        <div class="s">지급: ${items(x.pay)}</div>${x.ded.length ? `<div class="s">공제: ${items(x.ded)}</div>` : ""}${x.memo ? `<div class="s">비고: ${q(x.memo)}</div>` : ""}</div>`).join("")
+        || '<div class="muted">없습니다</div>'}</div>`;
   },
   l(k) { AT = k; return ADM[k + "List"](); },
   salesList() {
