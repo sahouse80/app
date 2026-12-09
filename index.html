@@ -65,6 +65,10 @@ main{padding:14px;display:flex;flex-direction:column;gap:12px}
 .st:not(:first-child)::before{content:"";position:absolute;top:6px;right:50%;width:100%;height:2px;background:#2E333B}.st.on:not(:first-child)::before{background:var(--c)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.chips button{background:#21252B;border:1px solid var(--line);color:var(--sub);border-radius:99px;padding:6px 12px;font:13px inherit}
 .chips button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.ccbox{margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:10px 10px 8px}.ccbox input{margin-bottom:6px}
+.cclist{max-height:270px;overflow:auto}.ccrow{cursor:pointer;border:0;border-radius:10px;padding:9px 8px;margin:2px 0}
+.ccrow.on{background:rgba(45,108,223,.22)}.ck{width:22px;height:22px;border:2px solid var(--sub);border-radius:6px;flex:none;
+display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff}.ccrow.on .ck{background:var(--blue);border-color:var(--blue)}
 header .rf{background:none;border:0;color:var(--sub);padding:4px;margin-left:8px;line-height:0}
 header .rf span{display:inline-block;line-height:0;transform-origin:50% 50%}
 .bars{display:flex;align-items:flex-end;gap:8px;height:110px;margin-top:6px}
@@ -112,7 +116,7 @@ document.getElementById("stage").textContent = "앱을 여는 중… (2)";
 (() => {
 // 서버 주소(API)가 들어 있으면 실제 자료 (구글 로그인 증표로 회사 계정 확인) · Apps Script 안에서 열려도 실제 자료 · 둘 다 아니면 예시 화면
 const API = "https://script.google.com/macros/s/AKfycbyZD4pcoAjK8wI8c9RJKfC01Car8HdKEcY3liXXp8iq6w33NY7hLn4AX3UUVrG3b3ni/exec", CLIENT = "932318548797-hbqqn8oq8e2s1pjoq2jlk2c9m476ugma.apps.googleusercontent.com";
-const GS_WANT = "ce7351a228", PC_VER = "v2.4r";   // 이 화면과 짝인 서버 코드 지문 · PC 프로그램 버전   // PC 프로그램이 화면 파일을 만들 때 넣어 줌
+const GS_WANT = "ce7351a228", PC_VER = "v2.4s";   // 이 화면과 짝인 서버 코드 지문 · PC 프로그램 버전   // PC 프로그램이 화면 파일을 만들 때 넣어 줌
 const LIVE = !!API || !!(window.google && google.script);
 
 document.getElementById("stage").textContent = "앱을 여는 중… (3)";
@@ -1062,7 +1066,7 @@ const ADM = {
       ${field(pay ? "매출 건 (계산서 발행 · 입금 전)" : "업체", pick)}
       ${pay ? "" : `<label>대상 월</label><div class="chips">${months.map(ym => `<button class="${MF.month === ym ? "on" : ""}" onclick="MF.month='${ym}';render()">${ymText(ym)}</button>`).join("")}</div>`}
       ${m ? `${field("받는 사람", `<input type="email" value="${q(MF.to)}" oninput="MF.to=this.value" placeholder="업체 메일">`)}
-        ${field("참조 (여러 명은 쉼표로)", `<input value="${q(MF.cc)}" oninput="MF.cc=this.value">`)}
+        ${field("참조 (여러 명은 쉼표로 · 아래에서 눌러 고르기)", `<input value="${q(MF.cc)}" onchange="MF.cc=this.value;ccRe()">`)}${ccPick()}
         <label>보낼 내용 (관리자 PC에 저장된 문구 그대로)</label><div class="pre"><b>${q(m.subject)}</b>\n\n${q(m.body)}</div>
         <div class="btns"><button class="btn" onclick="go('adm','l:${AT}')">취소</button><button class="btn send" onclick="sendMail()">메일 발송</button></div>
         <div class="muted" style="margin-top:10px">바로 발송됩니다${pay ? " · 계산서 PDF 첨부가 필요하면 관리자 PC에서 보내 주세요" : " · 열람 표시는 관리자 PC의 보낸 메일에서 확인"}</div>` : ""}</div>`;
@@ -1073,6 +1077,39 @@ function mailForm(type, key = "") {   // type: pay(입금 요청 · key = 매출
   const c = type === "pay" ? A.pay[key] : A.close[key];
   MF = { type, id: type === "pay" ? key : "", partner: type === "close" ? key : "", month: MF && MF.month || months[0], to: c ? c.to : "", cc: c ? c.cc : "" };
   go("adm", "mail");
+}
+let CCT = "staff";   // 참조 고르기: 고른 탭 (직원 · 거래처 · 주소록)
+function ccPeople() {   // 메일이 있는 사람 [이름, 직책·소속, 메일] — 연락처 화면과 같은 목록
+  return { staff: (D.contacts || []).map(p => [p.name, p.position, p.email]),
+    partner: (D.partners || []).map(p => [p.contact || p.name, p.contact ? p.name : "", p.email]),
+    book: (D.book || []).map(b => [b[0], [b[1], b[2]].filter(Boolean).join(" · "), b[4]]) };
+}
+const ccList = () => (MF.cc || "").split(",").map(x => x.trim()).filter(Boolean);
+function ccRe() { const y = scrollY; render(); scrollTo(0, y); }
+function ccTab(k) { CCT = k; ccRe(); }
+function ccToggle(i) {   // 줄을 누르면 참조에 넣기 / 빼기
+  const mail = ccPeople()[CCT][i][2], l = ccList(), at = l.findIndex(x => x.toLowerCase() === mail.toLowerCase());
+  at < 0 ? l.push(mail) : l.splice(at, 1);
+  MF.cc = l.join(", ");
+  ccRe();
+}
+function ccFind(v) {   // 찾기 (입력이 멈추면 목록만 다시 그림 · 입력 칸은 그대로)
+  MF.ccq = v;
+  clearTimeout(ccFind.t);
+  ccFind.t = setTimeout(() => { ccRe(); const i = $(".ccbox input"); i.focus(); i.setSelectionRange(99, 99); }, 400);
+}
+function ccPick() {
+  const all = ccPeople(), have = ccList().map(x => x.toLowerCase()), f = (MF.ccq || "").trim().toLowerCase();
+  const n = k => all[k].filter(p => p[2]).length;
+  const rows = all[CCT].map((p, i) => [p, i]).filter(([p]) => p[2] && (!f || p.join(" ").toLowerCase().includes(f)));
+  return `<div class="ccbox"><div class="chips">${[["staff", "직원"], ["partner", "거래처"], ["book", "주소록"]]
+      .map(([k, t]) => `<button class="${CCT === k ? "on" : ""}" onclick="ccTab('${k}')">${t} ${n(k)}</button>`).join("")}</div>
+    <input placeholder="이름 · 소속 · 메일 찾기" value="${q(MF.ccq)}" oninput="ccFind(this.value)">
+    <div class="cclist">${rows.map(([p, i]) => { const on = have.includes(p[2].toLowerCase());
+      return `<div class="row ccrow${on ? " on" : ""}" onclick="ccToggle(${i})"><span class="ck">${on ? "✓" : ""}</span>
+        <div class="l"><div>${q(p[0])}${p[1] ? ` <span class="s">${q(p[1])}</span>` : ""}</div><div class="s">${q(p[2])}</div></div></div>`; }).join("")
+      || '<div class="muted" style="padding:8px 0">메일이 있는 사람이 없습니다</div>'}</div>
+    <div class="s" style="text-align:right">참조 ${have.length}명</div></div>`;
 }
 async function sendMail() {
   if (!/@/.test(MF.to)) return toast("받는 사람 메일을 넣어 주세요");
@@ -1331,7 +1368,7 @@ function DEMO(b) {               // 예시 화면: 서버 대신 이 폰 안에�
   if (LIVE && await call({}) && !document.querySelector("main input, main textarea")) render();   // 새 자료를 받으면 바꿈 (입력 중인 화면은 그대로)
   else if (location.hash.length > 1) demo().then(() => go(location.hash.slice(1).split(",")[0], location.hash.split(",")[1] ?? null));
 })();
-Object.assign(window, { dtShow, orgFind, orgSet, monGo, monPick, certPurpose, peekPay, admSet, admOpen, apSet, mailForm, sendMail, lvApply, delStatus, otPreview, setOffice, setField, openN, nYear, sendN, delN, goBack, site, report, pickTrip, setP, yStep, reload, go, demo, send, decide, cancelReq, photo, preview, lvDays });  // 버튼에서 부르는 것만 밖으로
+Object.assign(window, { dtShow, orgFind, orgSet, monGo, monPick, certPurpose, peekPay, admSet, admOpen, apSet, mailForm, sendMail, ccTab, ccToggle, ccFind, ccRe, lvApply, delStatus, otPreview, setOffice, setField, openN, nYear, sendN, delN, goBack, site, report, pickTrip, setP, yStep, reload, go, demo, send, decide, cancelReq, photo, preview, lvDays });  // 버튼에서 부르는 것만 밖으로
 })();
 </script>
 <script>
