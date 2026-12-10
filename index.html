@@ -116,7 +116,7 @@ document.getElementById("stage").textContent = "앱을 여는 중… (2)";
 (() => {
 // 서버 주소(API)가 들어 있으면 실제 자료 (구글 로그인 증표로 회사 계정 확인) · Apps Script 안에서 열려도 실제 자료 · 둘 다 아니면 예시 화면
 const API = "https://script.google.com/macros/s/AKfycbyZD4pcoAjK8wI8c9RJKfC01Car8HdKEcY3liXXp8iq6w33NY7hLn4AX3UUVrG3b3ni/exec", CLIENT = "932318548797-hbqqn8oq8e2s1pjoq2jlk2c9m476ugma.apps.googleusercontent.com";
-const GS_WANT = "bce95683f4", PC_VER = "v2.5c";   // 이 화면과 짝인 서버 코드 지문 · PC 프로그램 버전   // PC 프로그램이 화면 파일을 만들 때 넣어 줌
+const GS_WANT = "bce95683f4", PC_VER = "v2.5d";   // 이 화면과 짝인 서버 코드 지문 · PC 프로그램 버전   // PC 프로그램이 화면 파일을 만들 때 넣어 줌
 const LIVE = !!API || !!(window.google && google.script);
 
 document.getElementById("stage").textContent = "앱을 여는 중… (3)";
@@ -269,26 +269,26 @@ function peekPay() {
 // 근로계약서: 회사가 보낸 계약서를 읽고 [내용을 확인했습니다] → 회사에 교부·확인 기록
 function LC_CARD() {
   const todo = (D.me.contracts || []).filter(c => !c.ok);
-  return todo.length ? `<div class="card" style="border-color:var(--yellow)"><h3 style="color:var(--yellow)">서명할 근로계약서 ${todo.length}건</h3>
-    ${todo.map(c => `<div class="row" onclick="go('home','lc:${c.id}')" style="cursor:pointer"><span>${q(c.title)}</span><span class="s">계약일 ${c.day} ›</span></div>`).join("")}
+  return todo.length ? `<div class="card" style="border-color:var(--yellow)"><h3 style="color:var(--yellow)">서명할 문서 ${todo.length}건</h3>
+    ${todo.map(c => `<div class="row" onclick="go('home','lc:${c.id}')" style="cursor:pointer"><span>${q(c.title)}</span><span class="s">${c.when || "계약일"} ${c.day} ›</span></div>`).join("")}
     <div class="muted" style="margin-top:6px">눌러서 내용을 끝까지 읽고 맨 아래에서 서명해 주세요</div></div>` : "";
 }
 function LC(id) {
   const list = D.me.contracts || [], c = id && list.find(x => String(x.id) === id);
-  if (!c) return `<button class="back" onclick="go('home')"><i>‹</i>이전</button><div class="card"><h3>내 근로계약서</h3>
+  if (!c) return `<button class="back" onclick="go('home')"><i>‹</i>이전</button><div class="card"><h3>내 계약·서약서</h3>
     ${list.map(x => `<div class="row" onclick="go('home','lc:${x.id}')" style="cursor:pointer"><span>${q(x.title)}</span>
-      <span class="s" style="color:${x.ok ? "var(--green)" : "var(--yellow)"}">${x.ok ? "✔ 서명 " + x.ok.slice(0, 10) : "서명 전"} ›</span></div>`).join("") || '<div class="muted">받은 근로계약서가 없습니다</div>'}</div>`;
+      <span class="s" style="color:${x.ok ? "var(--green)" : "var(--yellow)"}">${x.ok ? "✔ 서명 " + x.ok.slice(0, 10) : "서명 전"} ›</span></div>`).join("") || '<div class="muted">받은 문서가 없습니다</div>'}</div>`;
   const pad = n => [0, 14, 28, 40][Math.min(n, 3)];
-  return `<button class="back" onclick="go('home','lc')"><i>‹</i>이전</button><div class="card"><h3 style="text-align:center;font-size:18px">표준 근로계약서</h3>
+  return `<button class="back" onclick="go('home','lc')"><i>‹</i>이전</button><div class="card"><h3 style="text-align:center;font-size:18px">${q(c.doc || "표준 근로계약서")}</h3>
     <div style="font-size:14px;line-height:1.75">${c.lines.map(([t, n, b]) => `<div style="padding-left:${pad(n)}px;margin-top:${n ? 0 : 6}px${b === "small" ? ";font-size:12px;color:var(--sub)" : b ? ";font-weight:700" : ""}">${q(t).replace(/\n/g, "<br>")}</div>`).join("")}</div>
-    <div class="muted" style="margin-top:14px;text-align:right">계약일 ${c.day} · ${q(c.firm || "")}</div>
+    <div class="muted" style="margin-top:14px;text-align:right">${c.when || "계약일"} ${c.day} · ${q(c.firm || "")}</div>
     <div class="muted" style="text-align:right;font-size:11px">문서 지문 ${(c.hash || "").slice(0, 16)}…</div></div>
     ${c.ok ? `<div class="card" style="text-align:center"><div style="color:var(--green);font-weight:700">✔ ${c.ok} 서명 완료</div>
         ${c.sign ? `<div style="background:#fff;border-radius:10px;margin-top:10px;padding:6px"><img src="${c.sign}" style="max-width:100%;height:90px;object-fit:contain"></div>` : ""}
         <div class="muted" style="margin-top:8px">서명본(PDF)은 회사에서 메일로 보내 드립니다</div></div>`
       : `<div class="card"><h3>서명</h3>
          <label style="display:flex;gap:10px;align-items:flex-start;font-size:14.5px;line-height:1.5;cursor:pointer"><input type="checkbox" id="lcAgree" onchange="lcReady()" style="width:22px;height:22px;flex:none;margin-top:1px">
-           <span>위 근로계약서의 내용을 모두 읽었으며, 이에 동의하여 서명합니다.</span></label>
+           <span>위 ${q(c.name || "근로계약서")}의 내용을 모두 읽었으며, 이에 동의하여 서명합니다.</span></label>
          <div style="position:relative;margin-top:12px"><canvas id="lcPad" style="width:100%;height:170px;background:#fff;border-radius:10px;touch-action:none;display:block"></canvas>
            <div id="lcHint" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#9AA3AE;pointer-events:none;font-size:15px">여기에 손가락으로 서명 (${q(D.me.name)})</div></div>
          <div class="btns"><button class="btn sm" onclick="lcClear()">지우기</button></div>
@@ -714,7 +714,7 @@ const VIEW = {
       return `${TODAY()}${LC_CARD()}${NOTICE_CARD()}${MY_STATUS()}${TEAM_TODAY()}<div class="grid"><div class="card"><h3>${s ? ymText(s.ym) + " 실수령액" : "급여"}</h3><div class="big num" id="paynet" style="font-size:22px;white-space:nowrap${s ? ";cursor:pointer" : ""}" ${s ? 'onclick="peekPay()"' : ""}>${s ? PAY_HIDE : "-"}</div>
           <div class="muted" id="payhint">${s ? "눌러서 금액 보기" : ""}</div></div>
         <div class="card"><h3>남은 연차</h3><div class="big" style="font-size:22px">${lv ? lv.left : "-"}<span class="won">일</span></div></div></div>
-        <div class="btns" style="margin-bottom:10px"><button class="btn" onclick="go('home','org')">회사 정보 · 연락처</button>${(me.contracts || []).length ? `<button class="btn" onclick="go('home','lc')">내 근로계약서</button>` : ""}</div>
+        <div class="btns" style="margin-bottom:10px"><button class="btn" onclick="go('home','org')">회사 정보 · 연락처</button>${(me.contracts || []).length ? `<button class="btn" onclick="go('home','lc')">내 계약·서약서</button>` : ""}</div>
         <div class="muted" style="text-align:center">자료 기준 ${D.updated}</div>${ADD_BTN}`;
     }
   },
