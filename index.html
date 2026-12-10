@@ -116,7 +116,7 @@ document.getElementById("stage").textContent = "앱을 여는 중… (2)";
 (() => {
 // 서버 주소(API)가 들어 있으면 실제 자료 (구글 로그인 증표로 회사 계정 확인) · Apps Script 안에서 열려도 실제 자료 · 둘 다 아니면 예시 화면
 const API = "https://script.google.com/macros/s/AKfycbyZD4pcoAjK8wI8c9RJKfC01Car8HdKEcY3liXXp8iq6w33NY7hLn4AX3UUVrG3b3ni/exec", CLIENT = "932318548797-hbqqn8oq8e2s1pjoq2jlk2c9m476ugma.apps.googleusercontent.com";
-const GS_WANT = "c20b4b37ad", PC_VER = "v2.4y";   // 이 화면과 짝인 서버 코드 지문 · PC 프로그램 버전   // PC 프로그램이 화면 파일을 만들 때 넣어 줌
+const GS_WANT = "bce95683f4", PC_VER = "v2.4z";   // 이 화면과 짝인 서버 코드 지문 · PC 프로그램 버전   // PC 프로그램이 화면 파일을 만들 때 넣어 줌
 const LIVE = !!API || !!(window.google && google.script);
 
 document.getElementById("stage").textContent = "앱을 여는 중… (3)";
@@ -237,6 +237,7 @@ function render() {
     <main>${verWarn()}${VIEW[tab]()}</main>
     <nav>${tabs.map(([k, t]) => `<button class="${k === tab ? "on" : ""}" onclick="go('${k}')">${svg(k)}${t}${k === "req" && n ? `<span class="badge">${n}</span>` : k === "home" && nu ? `<span class="badge">${nu}</span>` : ""}</button>`).join("")}</nav>`;
   scrollTo(0, 0);
+  if (tab === "home" && sub && sub.startsWith("lc:")) lcPad();   // 서명 칸 준비
 }
 const newer = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true }) > 0;   // 버전 a가 b보다 새것인지 (v2.3v > v2.3u)
 function fresh() {   // 폰에 남은 예전 화면(캐시)이면: 새 화면을 한 번 다시 불러옴 (주소에 버전을 붙여 캐시를 건너뜀)
@@ -268,24 +269,52 @@ function peekPay() {
 // 근로계약서: 회사가 보낸 계약서를 읽고 [내용을 확인했습니다] → 회사에 교부·확인 기록
 function LC_CARD() {
   const todo = (D.me.contracts || []).filter(c => !c.ok);
-  return todo.length ? `<div class="card" style="border-color:var(--yellow)"><h3 style="color:var(--yellow)">확인할 근로계약서 ${todo.length}건</h3>
+  return todo.length ? `<div class="card" style="border-color:var(--yellow)"><h3 style="color:var(--yellow)">서명할 근로계약서 ${todo.length}건</h3>
     ${todo.map(c => `<div class="row" onclick="go('home','lc:${c.id}')" style="cursor:pointer"><span>${q(c.title)}</span><span class="s">계약일 ${c.day} ›</span></div>`).join("")}
-    <div class="muted" style="margin-top:6px">눌러서 내용을 읽고 맨 아래 [내용을 확인했습니다]를 눌러 주세요</div></div>` : "";
+    <div class="muted" style="margin-top:6px">눌러서 내용을 끝까지 읽고 맨 아래에서 서명해 주세요</div></div>` : "";
 }
 function LC(id) {
   const list = D.me.contracts || [], c = id && list.find(x => String(x.id) === id);
   if (!c) return `<button class="back" onclick="go('home')"><i>‹</i>이전</button><div class="card"><h3>내 근로계약서</h3>
     ${list.map(x => `<div class="row" onclick="go('home','lc:${x.id}')" style="cursor:pointer"><span>${q(x.title)}</span>
-      <span class="s" style="color:${x.ok ? "var(--green)" : "var(--yellow)"}">${x.ok ? "✔ 확인 " + x.ok.slice(0, 10) : "확인 전"} ›</span></div>`).join("") || '<div class="muted">받은 근로계약서가 없습니다</div>'}</div>`;
+      <span class="s" style="color:${x.ok ? "var(--green)" : "var(--yellow)"}">${x.ok ? "✔ 서명 " + x.ok.slice(0, 10) : "서명 전"} ›</span></div>`).join("") || '<div class="muted">받은 근로계약서가 없습니다</div>'}</div>`;
   const pad = n => [0, 14, 28, 40][Math.min(n, 3)];
   return `<button class="back" onclick="go('home','lc')"><i>‹</i>이전</button><div class="card"><h3 style="text-align:center;font-size:18px">표준 근로계약서</h3>
     <div style="font-size:14px;line-height:1.75">${c.lines.map(([t, n, b]) => `<div style="padding-left:${pad(n)}px;margin-top:${n ? 0 : 6}px${b === "small" ? ";font-size:12px;color:var(--sub)" : b ? ";font-weight:700" : ""}">${q(t).replace(/\n/g, "<br>")}</div>`).join("")}</div>
-    <div class="muted" style="margin-top:14px;text-align:right">계약일 ${c.day} · ${q(c.firm || "")}</div></div>
-    ${c.ok ? `<div class="card" style="color:var(--green);text-align:center;font-weight:700">✔ ${c.ok} 내용을 확인했습니다</div>`
-      : `<button class="btn primary" onclick="lcOk('${c.id}')">내용을 확인했습니다</button>
-         <div class="muted" style="text-align:center;margin:8px 0 14px">누르면 회사에 계약서를 받았다는 기록이 남습니다 · 서명한 원본은 회사에서 따로 드립니다</div>`}`;
+    <div class="muted" style="margin-top:14px;text-align:right">계약일 ${c.day} · ${q(c.firm || "")}</div>
+    <div class="muted" style="text-align:right;font-size:11px">문서 지문 ${(c.hash || "").slice(0, 16)}…</div></div>
+    ${c.ok ? `<div class="card" style="text-align:center"><div style="color:var(--green);font-weight:700">✔ ${c.ok} 서명 완료</div>
+        ${c.sign ? `<div style="background:#fff;border-radius:10px;margin-top:10px;padding:6px"><img src="${c.sign}" style="max-width:100%;height:90px;object-fit:contain"></div>` : ""}
+        <div class="muted" style="margin-top:8px">서명본(PDF)은 회사에서 메일로 보내 드립니다</div></div>`
+      : `<div class="card"><h3>서명</h3>
+         <label style="display:flex;gap:10px;align-items:flex-start;font-size:14.5px;line-height:1.5;cursor:pointer"><input type="checkbox" id="lcAgree" onchange="lcReady()" style="width:22px;height:22px;flex:none;margin-top:1px">
+           <span>위 근로계약서의 내용을 모두 읽었으며, 이에 동의하여 서명합니다.</span></label>
+         <div style="position:relative;margin-top:12px"><canvas id="lcPad" style="width:100%;height:170px;background:#fff;border-radius:10px;touch-action:none;display:block"></canvas>
+           <div id="lcHint" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#9AA3AE;pointer-events:none;font-size:15px">여기에 손가락으로 서명 (${q(D.me.name)})</div></div>
+         <div class="btns"><button class="btn sm" onclick="lcClear()">지우기</button></div>
+         <button class="btn primary" id="lcSend" disabled onclick="lcSign('${c.id}')" style="margin-top:10px">서명하고 제출</button>
+         <div class="muted" style="text-align:center;margin-top:8px">회사 계정 로그인 · 서명 시각 · 문서 지문이 함께 기록되어 종이 계약서의 서명과 같은 증거가 됩니다</div></div>`}`;
 }
-async function lcOk(id) { if (await call({ action: "lcok", id })) go("home", "lc:" + id); }
+let LC_INK = false;
+function lcPad() {   // 서명 칸: 손가락·마우스로 그림 (화면 밀림 없이)
+  const cv = $("#lcPad");
+  if (!cv || cv.dataset.on) return;
+  cv.dataset.on = 1; LC_INK = false;
+  const r = devicePixelRatio || 1, g = cv.getContext("2d");
+  cv.width = cv.clientWidth * r; cv.height = cv.clientHeight * r;
+  g.scale(r, r); g.lineWidth = 2.6; g.lineCap = g.lineJoin = "round"; g.strokeStyle = "#111";
+  let down = false;
+  const at = e => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+  cv.onpointerdown = e => { down = true; cv.setPointerCapture(e.pointerId); g.beginPath(); g.moveTo(...at(e)); };
+  cv.onpointermove = e => { if (!down) return; g.lineTo(...at(e)); g.stroke(); if (!LC_INK) { LC_INK = true; $("#lcHint").style.display = "none"; lcReady(); } };
+  cv.onpointerup = cv.onpointercancel = () => { down = false; };
+}
+function lcClear() { const cv = $("#lcPad"); delete cv.dataset.on; cv.getContext("2d").setTransform(1, 0, 0, 1, 0, 0); cv.getContext("2d").clearRect(0, 0, cv.width, cv.height); $("#lcHint").style.display = "flex"; lcPad(); lcReady(); }
+function lcReady() { const b = $("#lcSend"); if (b) b.disabled = !(LC_INK && $("#lcAgree").checked); }
+async function lcSign(id) {
+  const c = D.me.contracts.find(x => String(x.id) === String(id));
+  if (await call({ action: "lcok", id, agree: 1, hash: c.hash, sign: $("#lcPad").toDataURL("image/png") })) go("home", "lc:" + id);
+}
 let PREV = null;   // 신청서를 열기 전 화면 (취소·이전·신청 후 돌아갈 곳)
 function go(k, s = null) {
   if (k === "req" && s && FORM[s] && !(tab === "req" && FORM[sub])) PREV = [tab, sub];
@@ -1373,7 +1402,7 @@ function DEMO(b) {               // 예시 화면: 서버 대신 이 폰 안에�
     at: now, read: true, mine: true, reads: 1, staff: 3 });
   if (b.action === "unnotice") D.notices = D.notices.filter(n => n.id !== b.id);
   if (b.action === "read") return { ok: 1 };
-  if (b.action === "lcok") (D.me.contracts || []).forEach(c => { if (String(c.id) === String(b.id)) c.ok = now; });
+  if (b.action === "lcok") (D.me.contracts || []).forEach(c => { if (String(c.id) === String(b.id)) Object.assign(c, { ok: now, sign: b.sign }); });
   if (b.action === "photo") return { photo: find(b.id).photo || "" };
   if (b.action === "year") { const y = b.year, m = D.me; return { slips: m.slips.filter(x => x.ym.startsWith(y)),
     leaves: (m.leave ? m.leave.list : []).filter(x => x.date.startsWith(y)), trips: m.trips.filter(x => x.start.startsWith(y)),
@@ -1391,7 +1420,7 @@ function DEMO(b) {               // 예시 화면: 서버 대신 이 폰 안에�
   if (LIVE && await call({}) && !document.querySelector("main input, main textarea")) render();   // 새 자료를 받으면 바꿈 (입력 중인 화면은 그대로)
   else if (location.hash.length > 1) demo().then(() => go(location.hash.slice(1).split(",")[0], location.hash.split(",")[1] ?? null));
 })();
-Object.assign(window, { lcOk, dtShow, orgFind, orgSet, monGo, monPick, certPurpose, peekPay, admSet, admOpen, apSet, mailForm, sendMail, ccTab, ccToggle, ccFind, ccRe, lvApply, delStatus, otPreview, setOffice, setField, openN, nYear, sendN, delN, goBack, site, report, pickTrip, setP, yStep, reload, go, demo, send, decide, cancelReq, photo, preview, lvDays });  // 버튼에서 부르는 것만 밖으로
+Object.assign(window, { lcSign, lcClear, lcReady, dtShow, orgFind, orgSet, monGo, monPick, certPurpose, peekPay, admSet, admOpen, apSet, mailForm, sendMail, ccTab, ccToggle, ccFind, ccRe, lvApply, delStatus, otPreview, setOffice, setField, openN, nYear, sendN, delN, goBack, site, report, pickTrip, setP, yStep, reload, go, demo, send, decide, cancelReq, photo, preview, lvDays });  // 버튼에서 부르는 것만 밖으로
 })();
 </script>
 <script>
