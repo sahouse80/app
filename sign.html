@@ -30,11 +30,13 @@ input[type=text],input:not([type]){width:100%;padding:12px;border-radius:10px;bo
 .paper .day{text-align:center;margin:12px 0}.paper table{width:100%;border-collapse:collapse}
 .paper th{border-top:1px solid #bbb;border-bottom:1px solid #bbb;padding:4px;width:50%}.paper td{vertical-align:top;padding:8px;border-bottom:1px solid #bbb;width:50%}
 .paper td.r{border-left:1px solid #bbb}
+.spin{display:inline-block;width:16px;height:16px;border:2.5px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;vertical-align:-3px;margin-right:8px;animation:sp .8s linear infinite}
+.card .spin{border-color:#3A414B;border-top-color:var(--blue)}.btn.wait:disabled{opacity:.8}@keyframes sp{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
 <header><b>솔벡스 오토메이션</b><span>전자 계약</span></header>
-<main><div class="card muted">불러오는 중…</div></main>
+<main><div class="card muted"><span class="spin"></span>불러오는 중…</div></main>
 <script>
 const API = "https://script.google.com/macros/s/AKfycbyZD4pcoAjK8wI8c9RJKfC01Car8HdKEcY3liXXp8iq6w33NY7hLn4AX3UUVrG3b3ni/exec", T = new URLSearchParams(location.search).get("t") || "";
 let S = {}, CHK = "", INK = false;
@@ -44,6 +46,12 @@ async function call(o) {
   catch (e) { return { error: "연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요." }; }
 }
 const show = h => { $("main").innerHTML = h; scrollTo(0, 0); };
+async function busy(b, text, job) {   // 누르자마자 버튼에 '○○ 중…' + 도는 원, 끝날 때까지 다시 못 누름
+  if (b.disabled) return;
+  const old = b.innerHTML;
+  b.disabled = true; b.classList.add("wait"); b.innerHTML = `<span class="spin"></span>${text}…`;
+  try { return await job(); } finally { if (b.isConnected) { b.disabled = false; b.classList.remove("wait"); b.innerHTML = old; } }
+}
 const fail = m => show(`<div class="card err">${q(m)}</div>`);
 const done = r => show(`<div class="card ok"><div class="big">✔ 서명 완료</div><div>계약번호 ${q(r.no)} · ${q(r.done)}</div>
   <div class="muted" style="margin-top:10px">서명하신 계약서(PDF)는 등록된 메일로 보내 드립니다.<br>이 화면은 닫으셔도 됩니다.</div></div>`);
@@ -57,11 +65,14 @@ async function start() {
     <div class="kv"><span>계약번호</span><span>${q(r.no)}</span></div><div class="kv"><span>서명 기한</span><span>${q(r.until)}까지</span></div>
     <p class="muted" style="margin:14px 0 8px">본인 확인을 위해 <b style="color:var(--text)">${q(r.label)}</b>를 입력해 주세요.</p>
     <input id="chk" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="${q(r.label)}" onkeydown="if(event.key==='Enter')view()">
-    <div id="msg" class="msg"></div><button class="btn primary" onclick="view()">계약서 보기</button></div>`);
+    <div id="msg" class="msg"></div><button class="btn primary" id="see" onclick="view()">계약서 보기</button></div>`);
 }
 async function view() {
   CHK = $("#chk").value.trim();
-  const r = await call({ action: "svcview", chk: CHK });
+  if (!CHK) return ($("#msg").textContent = `${S.label}를 입력해 주세요.`);
+  $("#msg").textContent = "";
+  const r = await busy($("#see"), "계약서 불러오는 중", () => call({ action: "svcview", chk: CHK }));
+  if (!r) return;
   if (r.error) return r.done ? done(r) : ($("#msg").textContent = r.error);
   S = Object.assign(S, r);
   show(`<div class="paper">${r.html}</div><div class="card"><h3>서명</h3>
@@ -86,8 +97,9 @@ function pad() {   // 서명 칸: 손가락·마우스로 그림 (화면 밀림 
 function clearPad() { $("#hint").style.display = "flex"; pad(); ready(); }
 function ready() { $("#send").disabled = !(INK && $("#agree").checked && $("#who").value.trim()); }
 async function sign() {
-  $("#send").disabled = true;
-  const r = await call({ action: "svcsign", chk: CHK, agree: 1, name: $("#who").value.trim(), hash: S.hash, sign: $("#pad").toDataURL("image/png"), ua: navigator.userAgent });
+  $("#msg").textContent = "";
+  const r = await busy($("#send"), "제출하는 중", () => call({ action: "svcsign", chk: CHK, agree: 1, name: $("#who").value.trim(), hash: S.hash, sign: $("#pad").toDataURL("image/png"), ua: navigator.userAgent }));
+  if (!r) return;
   if (r.done) return done(r);
   $("#msg").textContent = r.error || "제출하지 못했습니다";
   ready();
