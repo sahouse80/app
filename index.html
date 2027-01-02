@@ -116,7 +116,7 @@ document.getElementById("stage").textContent = "앱을 여는 중… (2)";
 (() => {
 // 서버 주소(API)가 들어 있으면 실제 자료 (구글 로그인 증표로 회사 계정 확인) · Apps Script 안에서 열려도 실제 자료 · 둘 다 아니면 예시 화면
 const API = "https://script.google.com/macros/s/AKfycbyZD4pcoAjK8wI8c9RJKfC01Car8HdKEcY3liXXp8iq6w33NY7hLn4AX3UUVrG3b3ni/exec", CLIENT = "932318548797-hbqqn8oq8e2s1pjoq2jlk2c9m476ugma.apps.googleusercontent.com";
-const GS_WANT = "eafbfcec20", PC_VER = "v2.7a";   // 이 화면과 짝인 서버 코드 지문 · PC 프로그램 버전   // PC 프로그램이 화면 파일을 만들 때 넣어 줌
+const GS_WANT = "eafbfcec20", PC_VER = "v2.7b";   // 이 화면과 짝인 서버 코드 지문 · PC 프로그램 버전   // PC 프로그램이 화면 파일을 만들 때 넣어 줌
 const LIVE = !!API || !!(window.google && google.script);
 
 document.getElementById("stage").textContent = "앱을 여는 중… (3)";
@@ -932,10 +932,10 @@ async function lvApply(ids) {   // 승인된 휴가 → 반영 (폰에서 바로
 }
 const leaveEnd = x => (String(x.memo || "").match(/~\s*(\d{4}-\d{2}-\d{2})/) || [])[1] || x.date;   // 휴가 '~끝날' (메모에 적힘)
 const lvMemo = x => String(x.memo || "").replace(/~\s*\d{4}-\d{2}-\d{2}/, "").trim();
-const yNow = () => AY || today().slice(0, 4);
+const yNow = () => AY || "전체";   // 목록은 늘 전체 연도부터
 const wageLast = () => D.adm.wage.reduce((m, x) => x.ym > m ? x.ym : m, "") || today().slice(0, 7);   // 급여가 들어간 가장 최근 귀속월
 const yearChips = list => { const ys = [...new Set([today().slice(0, 4), ...list.map(x => x.date.slice(0, 4))])].sort().reverse();
-  return `<div class="chips">${[...ys, "전체"].map(y => `<button class="${yNow() === y ? "on" : ""}" onclick="admSet({AY:'${y}'})">${y === "전체" ? "전체" : y + "년"}</button>`).join("")}</div>`; };
+  return `<div class="chips">${["전체", ...ys].map(y => `<button class="${yNow() === y ? "on" : ""}" onclick="admSet({AY:'${y}'})">${y === "전체" ? "전체" : y + "년"}</button>`).join("")}</div>`; };
 const inYear = list => list.filter(x => yNow() === "전체" || x.date.startsWith(yNow()));
 const kvs = rows => rows.filter(x => x[1]).map(([k, v]) => `<div class="kv"><span>${k}</span><span>${q(v)}</span></div>`).join("");
 const back = t => `<button class="back" onclick="go('adm','l:${AT}')"><i>‹</i>${t}</button>`;
